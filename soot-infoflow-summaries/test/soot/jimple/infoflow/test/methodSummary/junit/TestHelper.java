@@ -15,6 +15,7 @@ import soot.jimple.infoflow.methodSummary.data.summary.MethodFlow;
 import soot.jimple.infoflow.methodSummary.data.summary.MethodSummaries;
 import soot.jimple.infoflow.methodSummary.data.summary.SourceSinkType;
 import soot.jimple.infoflow.methodSummary.generator.SummaryGenerator;
+import soot.jimple.infoflow.test.junit.JUnitTests;
 
 public abstract class TestHelper {
 
@@ -47,7 +48,7 @@ public abstract class TestHelper {
 
 	@BeforeClass
 	public static void setUp() throws IOException {
-		File f = new File(".");
+		File f = JUnitTests.getInfoflowRoot(TestHelper.class, "soot-infoflow-summaries");
 		File testSrc1 = new File(f, "testBin");
 		File testSrc2 = new File(f, "build" + File.separator + "testclasses");
 
@@ -71,6 +72,7 @@ public abstract class TestHelper {
 		appendWithSeparator(libPathBuilder,
 				new File(System.getProperty("java.home") + File.separator + "lib" + File.separator + "rt.jar"));
 		appendWithSeparator(libPathBuilder, new File("/usr/lib/jvm/java-8-openjdk-amd64/jre/lib/rt.jar"));
+		appendWithSeparator(libPathBuilder, new File("C:\\Program Files\\Java\\jre-1.8\\lib\\rt.jar"));
 		libPath = libPathBuilder.toString();
 	}
 
