@@ -2095,7 +2095,7 @@ public class SetupApplication implements ITaintWrapperDataFlowAnalysis {
 
 		Chain<SootClass> appClasses = Scene.v().getApplicationClasses();
 		for (SootClass appClass : appClasses) {
-			if (SystemClassHandler.v().isClassInSystemPackage(appClass)
+			if (SystemClassHandler.v().isClassInSystemPackage(appClass.getName())
 					&& appClass.getName().startsWith(manifest.getPackageName()))
 				appClass.addTag(FlowDroidUserClass.v());
 		}
