@@ -61,6 +61,9 @@ public class LibraryClassPatcher {
 		// Patch the android.app.Activity implementation (getApplication())
 		patchActivityImplementation();
 
+		// Patch the other methods that return the application instance
+		patchApplicationGetters();
+
 		// Patch the java.util.Timer implementation
 		patchTimerImplementation();
 
@@ -245,14 +248,45 @@ public class LibraryClassPatcher {
 	 * singleton Application instance created in the dummyMainMethod.
 	 */
 	private void patchActivityImplementation() {
+		patchApplicationGetter("android.app.Activity", "android.app.Application getApplication()");
+	}
+
+	/**
+	 * Patch the other framework methods that return the application instance at
+	 * runtime, so that they return the singleton Application instance created in
+	 * the dummyMainMethod as well:
+	 * <ul>
+	 * <li>android.app.Service getApplication()</li>
+	 * <li>android.content.ContextWrapper getApplicationContext(), which is
+	 * inherited by activities, services and the application itself</li>
+	 * <li>android.content.ContentProvider getContext(). For the providers of the
+	 * app itself, the framework attaches the application instance
+	 * (ActivityThread.installProvider()).</li>
+	 * </ul>
+	 */
+	private void patchApplicationGetters() {
+		patchApplicationGetter("android.app.Service", "android.app.Application getApplication()");
+		patchApplicationGetter("android.content.ContextWrapper", "android.content.Context getApplicationContext()");
+		patchApplicationGetter("android.content.ContentProvider", "android.content.Context getContext()");
+	}
+
+	/**
+	 * Patches the given method in order to return the singleton Application
+	 * instance created in the dummyMainMethod. Methods that already have a real
+	 * (non-stub) implementation are not changed.
+	 * 
+	 * @param className    The name of the class that declares the method
+	 * @param subSignature The subsignature of the method to patch
+	 */
+	private void patchApplicationGetter(String className, String subSignature) {
 		SootClass scApplicationHolder = createOrGetApplicationHolder();
 
-		SootClass sc = Scene.v().getSootClassUnsafe("android.app.Activity");
+		SootClass sc = Scene.v().getSootClassUnsafe(className);
 		if (sc == null || sc.resolvingLevel() < SootClass.SIGNATURES || scApplicationHolder == null)
 			return;
 		sc.setLibraryClass();
 
-		SootMethod smRun = sc.getMethodUnsafe("android.app.Application getApplication()");
+		SootMethod smRun = sc.getMethodUnsafe(subSignature);
 		if (smRun == null
 				|| (smRun.hasActiveBody() && !SystemClassHandler.v().isStubImplementation(smRun.getActiveBody())))
 			return;

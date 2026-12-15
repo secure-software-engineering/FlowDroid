@@ -288,6 +288,18 @@ public class AndroidEntryPointCreator extends AbstractAndroidEntryPointCreator i
 			if (cw != null)
 				body.getUnits().add(j.newInvokeStmt(j.newVirtualInvokeExpr(applicationLocal,
 						Scene.v().makeMethodRef(cw, AndroidEntryPointConstants.ATTACH_BASE_CONTEXT, false))));
+
+			// Initializes the ApplicationHolder static field with the singleton
+			// application instance created above (used by the methods patched in
+			// LibraryClassPatcher, e.g., Activity.getApplication()). This needs to
+			// happen before the content providers are created, because their
+			// onCreate() methods already have access to the application through
+			// getContext().
+			SootClass scApplicationHolder = LibraryClassPatcher.createOrGetApplicationHolder();
+			if (scApplicationHolder != null)
+				body.getUnits().add(j.newAssignStmt(
+						j.newStaticFieldRef(scApplicationHolder.getFieldByName("application").makeRef()),
+						applicationLocal));
 		}
 
 		Map<SootClass, ContentProviderEntryPointCreator> cpComponents = new HashMap<>();
@@ -358,20 +370,6 @@ public class AndroidEntryPointCreator extends AbstractAndroidEntryPointCreator i
 
 				// Call the onCreate() method
 				searchAndBuildMethod(AndroidEntryPointConstants.APPLICATION_ONCREATE, applicationLocal);
-
-				//////////////
-				// Initializes the ApplicationHolder static field with the
-				////////////// singleton application
-				// instance created above
-				// (Used by the Activity::getApplication patched in
-				////////////// LibraryClassPatcher)
-				SootClass scApplicationHolder = LibraryClassPatcher.createOrGetApplicationHolder();
-				body.getUnits()
-						.add(Jimple.v().newAssignStmt(
-								Jimple.v()
-										.newStaticFieldRef(scApplicationHolder.getFieldByName("application").makeRef()),
-								applicationLocal));
-				//////////////
 			}
 		}
 
