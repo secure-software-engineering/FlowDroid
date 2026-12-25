@@ -128,6 +128,10 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 
 	protected SummaryApplicationAI aiAgent = null;
 	private final ConcurrentHashMap<String, Set<SootMethod>> hierarchyImplementorCache = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<String, SootField> fieldCache = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<String, Type> typeCache = new ConcurrentHashMap<>();
+	private final Set<String> missingFieldCache = ConcurrentHashMap.newKeySet();
+	private final Set<String> missingTypeCache = ConcurrentHashMap.newKeySet();
 
 	/**
 	 * Handler that is used for injecting taints from callbacks implemented in user
@@ -432,6 +436,10 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		this.hierarchy = scene.getActiveHierarchy();
 		this.fastHierarchy = scene.getOrMakeFastHierarchy();
 		this.hierarchyImplementorCache.clear();
+		this.fieldCache.clear();
+		this.typeCache.clear();
+		this.missingFieldCache.clear();
+		this.missingTypeCache.clear();
 		this.userCodeTaints.clear();
 
 		// Register the taint propagation handler
@@ -619,7 +627,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		SootField[] fields = safeGetFields(t.getAccessPath());
 		Type[] types = safeGetTypes(t.getAccessPath(), fields);
 		ContainerContext[][] contexts = safeGetContexts(t.getAccessPath());
-		Type baseType = TypeUtils.getTypeFromString(t.getBaseType());
+		Type baseType = getTypeCached(t.getBaseType());
 		ContainerContext[] baseContext = t.getBaseContext();
 		soot.jimple.infoflow.data.AccessPathFragment fragments[] = soot.jimple.infoflow.data.AccessPathFragment
 				.createFragmentArray(fields, types, contexts);
@@ -723,7 +731,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		// Convert the taints to Soot objects
 		SootField[] fields = safeGetFields(t.getAccessPath());
 		Type[] types = safeGetTypes(t.getAccessPath(), fields);
-		Type baseType = TypeUtils.getTypeFromString(t.getBaseType());
+		Type baseType = getTypeCached(t.getBaseType());
 		ContainerContext[] baseContext = t.getBaseContext();
 		ContainerContext[][] contexts = safeGetContexts(t.getAccessPath());
 		soot.jimple.infoflow.data.AccessPathFragment fragments[] = soot.jimple.infoflow.data.AccessPathFragment
@@ -1149,7 +1157,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 	 * @return True if objects of the given type can have aliases, otherwise false
 	 */
 	protected boolean canTypeAlias(String type) {
-		Type tp = TypeUtils.getTypeFromString(type);
+		Type tp = getTypeCached(type);
 		if (tp instanceof PrimType)
 			return false;
 		if (tp instanceof RefType)
@@ -1176,60 +1184,78 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		Set<AccessPath> aps = createAccessPathInMethod(propagator.getTaint(), implementor);
 		if (aps.isEmpty())
 			return null;
-		Set<Abstraction> absSet = new HashSet<>(aps.size());
-		for (AccessPath ap : aps) {
-			Abstraction abs = incoming.deriveNewAbstraction(ap, stmt);
-			if (abs != null)
-				absSet.add(abs);
-		}
 
 		// We need to pop the last gap element off the stack
 		AccessPathPropagator parent = safePopParent(propagator);
 		AccessPathPropagator pparent = propagator.getParent();
 		GapDefinition gap = pparent == null ? null : pparent.getGap();
 
-		// We might already have a summary for the callee
-		Set<AccessPathPropagator> outgoingTaints = null;
-		for (Abstraction abs : absSet) {
-			Set<EndSummary<Unit, Abstraction>> endSummary = manager.getMainSolver().endSummary(implementor, abs);
-			if (endSummary != null && !endSummary.isEmpty()) {
-				for (EndSummary<Unit, Abstraction> pair : endSummary) {
-					if (outgoingTaints == null)
-						outgoingTaints = new HashSet<>();
-
-					// Create the taint that corresponds to the access path leaving
-					// the user-code method
-					Set<Taint> newTaints = createTaintFromAccessPathOnReturn(pair.d4.getAccessPath(), (Stmt) pair.eP,
-							propagator.getGap());
-					if (newTaints != null) {
-						for (Taint newTaint : newTaints) {
-							Stmt nstmt = null;
-							Abstraction d1 = null;
-							Abstraction d2 = null;
-							if (pparent != null) {
-								nstmt = pparent.getStmt();
-								d1 = pparent.getD1();
-								d2 = pparent.getD2();
-							}
-							AccessPathPropagator newPropagator = new AccessPathPropagator(newTaint, gap, parent, nstmt,
-									d1, d2);
-							outgoingTaints.add(newPropagator);
-						}
-					}
-				}
-				continue;
-			}
-
-			// Register the new context so that we can get the taints back
-			this.userCodeTaints.put(new Pair<>(abs, implementor), propagator);
-
-			// if we don't have a summary, we need to inject the taints into the solver
-			for (Unit sP : manager.getICFG().getStartPointsOf(implementor)) {
-				PathEdge<Unit, Abstraction> edge = new PathEdge<>(abs, sP, abs);
-				manager.getMainSolver().processEdge(edge);
-			}
+		// Avoid the HashSet allocation for the common single-access-path case
+		if (aps.size() == 1) {
+			AccessPath ap = aps.iterator().next();
+			Abstraction abs = incoming.deriveNewAbstraction(ap, stmt);
+			if (abs == null)
+				return null;
+			return spawnAnalysisForAbstraction(implementor, propagator, abs, parent, gap, pparent, null);
 		}
 
+		Set<Abstraction> absSet = new HashSet<>(aps.size());
+		for (AccessPath ap : aps) {
+			Abstraction abs = incoming.deriveNewAbstraction(ap, stmt);
+			if (abs != null)
+				absSet.add(abs);
+		}
+		if (absSet.isEmpty())
+			return null;
+
+		// We might already have a summary for the callee
+		Set<AccessPathPropagator> outgoingTaints = null;
+		for (Abstraction abs : absSet)
+			outgoingTaints = spawnAnalysisForAbstraction(implementor, propagator, abs, parent, gap, pparent,
+					outgoingTaints);
+		return outgoingTaints;
+	}
+
+	private Set<AccessPathPropagator> spawnAnalysisForAbstraction(SootMethod implementor,
+			AccessPathPropagator propagator, Abstraction abs, AccessPathPropagator parent, GapDefinition gap,
+			AccessPathPropagator pparent, Set<AccessPathPropagator> outgoingTaints) {
+		Set<EndSummary<Unit, Abstraction>> endSummary = manager.getMainSolver().endSummary(implementor, abs);
+		if (endSummary != null && !endSummary.isEmpty()) {
+			for (EndSummary<Unit, Abstraction> pair : endSummary) {
+				if (outgoingTaints == null)
+					outgoingTaints = new HashSet<>();
+
+				// Create the taint that corresponds to the access path leaving
+				// the user-code method
+				Set<Taint> newTaints = createTaintFromAccessPathOnReturn(pair.d4.getAccessPath(), (Stmt) pair.eP,
+						propagator.getGap());
+				if (newTaints != null) {
+					for (Taint newTaint : newTaints) {
+						Stmt nstmt = null;
+						Abstraction d1 = null;
+						Abstraction d2 = null;
+						if (pparent != null) {
+							nstmt = pparent.getStmt();
+							d1 = pparent.getD1();
+							d2 = pparent.getD2();
+						}
+						AccessPathPropagator newPropagator = new AccessPathPropagator(newTaint, gap, parent, nstmt, d1,
+								d2);
+						outgoingTaints.add(newPropagator);
+					}
+				}
+			}
+			return outgoingTaints;
+		}
+
+		// Register the new context so that we can get the taints back
+		this.userCodeTaints.put(new Pair<>(abs, implementor), propagator);
+
+		// if we don't have a summary, we need to inject the taints into the solver
+		for (Unit sP : manager.getICFG().getStartPointsOf(implementor)) {
+			PathEdge<Unit, Abstraction> edge = new PathEdge<>(abs, sP, abs);
+			manager.getMainSolver().processEdge(edge);
+		}
 		return outgoingTaints;
 	}
 
@@ -1390,21 +1416,24 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 	 * @return A set containing implementations of the given method
 	 */
 	protected Collection<SootMethod> getImplementors(Stmt stmt, SootMethod method) {
-		Set<SootMethod> implementors = new HashSet<SootMethod>();
 		if (stmt != null) {
+			Set<SootMethod> implementors = null;
+			SootClass gapClass = method.getDeclaringClass();
 			for (SootMethod callee : manager.getICFG().getCalleesOfCallAt(stmt)) {
 				if (!callee.isConcrete())
 					continue;
 
-				SootClass gapClass = method.getDeclaringClass();
 				SootClass implClass = callee.getDeclaringClass();
-				if (fastHierarchy.canStoreClass(implClass, gapClass))
+				if (fastHierarchy.canStoreClass(implClass, gapClass)) {
+					if (implementors == null)
+						implementors = new HashSet<>();
 					implementors.add(callee);
+				}
 			}
-		}
 
-		if (!implementors.isEmpty())
-			return implementors;
+			if (implementors != null && !implementors.isEmpty())
+				return implementors;
+		}
 
 		final String subSig = method.getSubSignature();
 		final String cacheKey = method.getSignature();
@@ -1452,8 +1481,8 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		// Make sure that the base type of the incoming taint and the one of
 		// the summary are compatible
 		boolean typesCompatible = flowSource.getBaseType() == null
-				|| isCastCompatible(TypeUtils.getTypeFromString(taint.getBaseType()),
-						TypeUtils.getTypeFromString(flowSource.getBaseType()));
+				|| isCastCompatible(getTypeCached(taint.getBaseType()),
+						getTypeCached(flowSource.getBaseType()));
 		if (!typesCompatible)
 			return null;
 
@@ -1605,8 +1634,8 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 			if (sourceField.equals(taintField))
 				continue;
 
-			SootField taintSootField = safeGetField(taintField);
-			SootField sourceSootField = safeGetField(sourceField);
+			SootField taintSootField = safeGetFieldCached(taintField);
+			SootField sourceSootField = safeGetFieldCached(sourceField);
 			if (taintSootField.equals(sourceSootField))
 				continue;
 
@@ -1623,6 +1652,42 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		}
 
 		return true;
+	}
+
+	private SootField safeGetFieldCached(String fieldSig) {
+		if (fieldSig == null || fieldSig.isEmpty())
+			return null;
+
+		SootField cached = fieldCache.get(fieldSig);
+		if (cached != null)
+			return cached;
+		if (missingFieldCache.contains(fieldSig))
+			return null;
+
+		return fieldCache.computeIfAbsent(fieldSig, key -> {
+			SootField field = safeGetField(key);
+			if (field == null)
+				missingFieldCache.add(key);
+			return field;
+		});
+	}
+
+	private Type getTypeCached(String typeName) {
+		if (typeName == null || typeName.isEmpty())
+			return null;
+
+		Type cached = typeCache.get(typeName);
+		if (cached != null)
+			return cached;
+		if (missingTypeCache.contains(typeName))
+			return null;
+
+		return typeCache.computeIfAbsent(typeName, key -> {
+			Type type = TypeUtils.getTypeFromString(key);
+			if (type == null)
+				missingTypeCache.add(key);
+			return type;
+		});
 	}
 
 	/**
@@ -1654,7 +1719,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		String type = typeAndName.substring(0, spaceIdx);
 		String fieldName = typeAndName.substring(spaceIdx + 1);
 
-		SootFieldRef ref = Scene.v().makeFieldRef(sc, fieldName, TypeUtils.getTypeFromString(type), false);
+		SootFieldRef ref = Scene.v().makeFieldRef(sc, fieldName, getTypeCached(type), false);
 		return ref.resolve();
 	}
 
@@ -1684,7 +1749,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 			return null;
 		SootField[] fields = new SootField[fieldSigs.length];
 		for (int i = 0; i < fieldSigs.length; i++) {
-			fields[i] = safeGetField(fieldSigs[i]);
+			fields[i] = safeGetFieldCached(fieldSigs[i]);
 			if (fields[i] == null)
 				return null;
 		}
@@ -1731,7 +1796,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		// Parse the explicit type information
 		Type[] types = new Type[fieldTypes.length];
 		for (int i = 0; i < fieldTypes.length; i++)
-			types[i] = TypeUtils.getTypeFromString(fieldTypes[i]);
+			types[i] = getTypeCached(fieldTypes[i]);
 		return types;
 	}
 
@@ -1780,8 +1845,8 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		// For a dynamic invoke expression, the return value of the callee is a
 		// callSite, which isn't helpful
 		Type sinkType = stmt != null && stmt.getInvokeExpr() instanceof DynamicInvokeExpr ? null
-				: TypeUtils.getTypeFromString(getAssignmentType(flowSink, flow.methodSig()));
-		Type taintType = TypeUtils.getTypeFromString(getAssignmentType(taint, lastCommonAPIdx - 1));
+				: getTypeCached(getAssignmentType(flowSink, flow.methodSig()));
+		Type taintType = getTypeCached(getAssignmentType(taint, lastCommonAPIdx - 1));
 
 		// For type checking, we need types
 		if ((checkTypes == null || checkTypes.booleanValue()) && sinkType != null && taintType != null) {
