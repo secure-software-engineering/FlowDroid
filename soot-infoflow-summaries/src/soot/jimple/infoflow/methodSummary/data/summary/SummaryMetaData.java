@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Meta data for a collection of method summaries
@@ -78,6 +79,7 @@ public class SummaryMetaData {
 
 	private final Set<String> exclusiveClasses = new HashSet<>();
 	private final Set<String> exclusivePackages = new HashSet<>();
+	private final ConcurrentHashMap<String, Boolean> exclusivePackageCache = new ConcurrentHashMap<>();
 	private final Map<String, ClassInformation> classInformation = new HashMap<>();
 
 	public SummaryMetaData() {
@@ -126,6 +128,7 @@ public class SummaryMetaData {
 		if (original != null) {
 			this.exclusiveClasses.addAll(original.exclusiveClasses);
 			this.exclusivePackages.addAll(original.exclusivePackages);
+			this.exclusivePackageCache.clear();
 		}
 	}
 
@@ -141,17 +144,32 @@ public class SummaryMetaData {
 		if (exclusiveClasses.contains(className))
 			return true;
 
-		// Check for package name matches
-		String tempName = className;
-		int idx;
-		while (!tempName.isEmpty() && (idx = tempName.lastIndexOf(".")) >= 0) {
+		// Package-only classes cannot match a package exclusion
+		int lastDot = className.lastIndexOf('.');
+		if (lastDot < 0)
+			return false;
+
+		// Cache by package name so classes in the same package share the result
+		String packageName = className.substring(0, lastDot);
+		Boolean cached = exclusivePackageCache.get(packageName);
+		if (cached != null)
+			return cached;
+
+		boolean result = false;
+		String tempName = packageName;
+		while (true) {
+			if (exclusivePackages.contains(tempName)) {
+				result = true;
+				break;
+			}
+			int idx = tempName.lastIndexOf('.');
+			if (idx < 0)
+				break;
 			tempName = tempName.substring(0, idx);
-			if (exclusivePackages.contains(tempName))
-				return true;
 		}
 
-		// We found no match
-		return false;
+		exclusivePackageCache.putIfAbsent(packageName, result);
+		return result;
 	}
 
 	/**
