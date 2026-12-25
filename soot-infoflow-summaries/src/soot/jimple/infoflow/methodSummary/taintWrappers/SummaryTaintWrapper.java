@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -126,6 +127,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 	protected IContainerStrategyFactory containerStrategyFactory;
 
 	protected SummaryApplicationAI aiAgent = null;
+	private final ConcurrentHashMap<String, Set<SootMethod>> hierarchyImplementorCache = new ConcurrentHashMap<>();
 
 	/**
 	 * Handler that is used for injecting taints from callbacks implemented in user
@@ -429,6 +431,8 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		final Scene scene = Scene.v();
 		this.hierarchy = scene.getActiveHierarchy();
 		this.fastHierarchy = scene.getOrMakeFastHierarchy();
+		this.hierarchyImplementorCache.clear();
+		this.userCodeTaints.clear();
 
 		// Register the taint propagation handler
 		manager.getMainSolver().setFollowReturnsPastSeedsHandler(new SummaryFRPSHandler());
@@ -1172,8 +1176,12 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		Set<AccessPath> aps = createAccessPathInMethod(propagator.getTaint(), implementor);
 		if (aps.isEmpty())
 			return null;
-		Set<Abstraction> absSet = aps.stream().map(ap -> incoming.deriveNewAbstraction(ap, stmt))
-				.filter(Objects::nonNull).collect(Collectors.toSet());
+		Set<Abstraction> absSet = new HashSet<>(aps.size());
+		for (AccessPath ap : aps) {
+			Abstraction abs = incoming.deriveNewAbstraction(ap, stmt);
+			if (abs != null)
+				absSet.add(abs);
+		}
 
 		// We need to pop the last gap element off the stack
 		AccessPathPropagator parent = safePopParent(propagator);
@@ -1399,6 +1407,12 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 			return implementors;
 
 		final String subSig = method.getSubSignature();
+		final String cacheKey = method.getSignature();
+		return hierarchyImplementorCache.computeIfAbsent(cacheKey, key -> computeHierarchyImplementors(method, subSig));
+	}
+
+	private Set<SootMethod> computeHierarchyImplementors(SootMethod method, String subSig) {
+		Set<SootMethod> implementors = new HashSet<SootMethod>();
 		List<SootClass> workList = new ArrayList<SootClass>();
 		workList.add(method.getDeclaringClass());
 		Set<SootClass> doneSet = new HashSet<SootClass>();
@@ -1418,8 +1432,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 			if (ifm != null && ifm.isConcrete())
 				implementors.add(ifm);
 		}
-
-		return implementors;
+		return implementors.isEmpty() ? Collections.emptySet() : implementors;
 	}
 
 	/**
@@ -2146,8 +2159,20 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 			return true;
 
 		// Otherwise, we check whether we have a summary for the method.
-		MethodSummaries summaries = cms.getMethodSummaries().filterForMethod(method.getSubSignature());
-		return summaries != null && !summaries.isEmpty();
+		MethodSummaries summaries = cms.getMethodSummaries();
+		if (summaries == null || summaries.isEmpty())
+			return false;
+		final String subSig = method.getSubSignature();
+		Set<MethodFlow> methodFlows = summaries.getFlowsForMethod(subSig);
+		if (methodFlows != null && !methodFlows.isEmpty())
+			return true;
+		MultiMap<String, MethodClear> clears = summaries.getClears();
+		if (clears != null && !clears.isEmpty()) {
+			Set<MethodClear> methodClears = clears.get(subSig);
+			if (methodClears != null && !methodClears.isEmpty())
+				return true;
+		}
+		return false;
 	}
 
 	@Override
