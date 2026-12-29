@@ -14,7 +14,7 @@ import soot.jimple.infoflow.data.AbstractionAtSink;
 import soot.jimple.infoflow.data.SourceContextAndPath;
 import soot.jimple.infoflow.memory.ISolverTerminationReason;
 import soot.jimple.infoflow.results.InfoflowResults;
-import soot.util.FastStack;
+import soot.util.CopyOnWriteFastStack;
 
 /**
  * Recursive algorithm for reconstructing abstraction paths from sink to source
@@ -51,7 +51,7 @@ public class RecursivePathBuilder extends AbstractAbstractionPathBuilder {
 	 * @return The path from the source to the current statement
 	 */
 	private Set<SourceContextAndPath> getPaths(int taskId, Abstraction curAbs,
-			FastStack<Pair<Stmt, Set<Abstraction>>> callStack) {
+			CopyOnWriteFastStack<Pair<Stmt, Set<Abstraction>>> callStack) {
 		Set<SourceContextAndPath> cacheData = new HashSet<SourceContextAndPath>();
 
 		Pair<Stmt, Set<Abstraction>> stackTop = callStack.isEmpty() ? null : callStack.peek();
@@ -74,8 +74,8 @@ public class RecursivePathBuilder extends AbstractAbstractionPathBuilder {
 		} else {
 			// If we have a corresponding call site for the current return
 			// statement, we need to add it to the call stack.
-			FastStack<Pair<Stmt, Set<Abstraction>>> newCallStack = new FastStack<Pair<Stmt, Set<Abstraction>>>();
-			newCallStack.addAll(callStack);
+			CopyOnWriteFastStack<Pair<Stmt, Set<Abstraction>>> newCallStack = new CopyOnWriteFastStack<>(
+					callStack);
 			if (curAbs.getCorrespondingCallSite() != null/*
 															 * && curAbs. isAbstractionActive()
 															 */)
@@ -152,7 +152,7 @@ public class RecursivePathBuilder extends AbstractAbstractionPathBuilder {
 
 				@Override
 				public void run() {
-					FastStack<Pair<Stmt, Set<Abstraction>>> initialStack = new FastStack<Pair<Stmt, Set<Abstraction>>>();
+					CopyOnWriteFastStack<Pair<Stmt, Set<Abstraction>>> initialStack = new CopyOnWriteFastStack<>();
 					initialStack.push(new Pair<Stmt, Set<Abstraction>>(null,
 							Collections.newSetFromMap(new IdentityHashMap<Abstraction, Boolean>())));
 					for (SourceContextAndPath context : getPaths(lastTaskId++, abs.getAbstraction(), initialStack)) {

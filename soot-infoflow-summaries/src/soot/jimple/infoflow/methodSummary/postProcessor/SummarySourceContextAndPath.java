@@ -38,6 +38,7 @@ import soot.jimple.infoflow.taintWrappers.IReversibleTaintWrapper;
 import soot.jimple.infoflow.taintWrappers.ITaintPropagationWrapper;
 import soot.jimple.infoflow.util.BaseSelector;
 import soot.jimple.infoflow.util.extensiblelist.ExtensibleList;
+import soot.util.CopyOnWriteFastStack;
 
 /**
  * Path tracking item adapted for reconstructing source access paths
@@ -92,10 +93,10 @@ class SummarySourceContextAndPath extends SourceContextAndPath {
 		// Extend the call stack
 		if (abs.getCorrespondingCallSite() != null && abs.getCorrespondingCallSite() != abs.getCurrentStmt()) {
 			if (scap.callStack == null)
-				scap.callStack = new ExtensibleList<Stmt>();
-			else if (!scap.callStack.isEmpty() && scap.callStack.getFirstSlow() == abs.getCorrespondingCallSite())
+				scap.callStack = new CopyOnWriteFastStack<>();
+			else if (!scap.callStack.isEmpty() && scap.callStack.getFirst() == abs.getCorrespondingCallSite())
 				return null;
-			scap.callStack = scap.callStack.add(abs.getCorrespondingCallSite());
+			scap.callStack.push(abs.getCorrespondingCallSite());
 		}
 
 		// Compute the next access path
@@ -571,7 +572,7 @@ class SummarySourceContextAndPath extends SourceContextAndPath {
 		final SummarySourceContextAndPath scap = new SummarySourceContextAndPath(manager, getAccessPath(), getStmt(),
 				curAP, isAlias, depth, new ArrayList<>(callees), getUserData(), context);
 		if (callStack != null)
-			scap.callStack = new ExtensibleList<Stmt>(callStack);
+			scap.callStack = new CopyOnWriteFastStack<>(callStack);
 		if (path != null)
 			scap.path = new ExtensibleList<Abstraction>(path);
 		return scap;
