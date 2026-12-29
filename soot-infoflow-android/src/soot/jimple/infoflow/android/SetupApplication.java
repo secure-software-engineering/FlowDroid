@@ -25,11 +25,11 @@ import java.util.Set;
 import javax.xml.stream.XMLStreamException;
 
 import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
 
-import heros.solver.Pair;
 import soot.G;
 import soot.Main;
 import soot.PackManager;
@@ -873,9 +873,9 @@ public class SetupApplication implements ITaintWrapperDataFlowAnalysis {
 			Pair<SootClass, AndroidCallbackDefinition> pair = cbIt.next();
 
 			// Check whether the filter accepts the given mapping
-			if (!fragmentFilter.accepts(pair.getO1(), pair.getO2().getTargetMethod()))
+			if (!fragmentFilter.accepts(pair.getLeft(), pair.getRight().getTargetMethod()))
 				cbIt.remove();
-			else if (!fragmentFilter.accepts(pair.getO1(), pair.getO2().getTargetMethod().getDeclaringClass())) {
+			else if (!fragmentFilter.accepts(pair.getLeft(), pair.getRight().getTargetMethod().getDeclaringClass())) {
 				cbIt.remove();
 			}
 		}

@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.Scene;
 import soot.SootMethod;
 import soot.util.ConcurrentHashMultiMap;
@@ -251,8 +251,8 @@ public class MethodSummaries implements Iterable<MethodFlow> {
 
 		MethodSummaries summaries = new MethodSummaries();
 		for (Pair<String, MethodFlow> flow : flows)
-			if (flow.getO2().sink().anyShift())
-				summaries.addFlow(flow.getO2());
+			if (flow.getRight().sink().anyShift())
+				summaries.addFlow(flow.getRight());
 
 		if (summaries.isEmpty())
 			return null;
@@ -397,12 +397,12 @@ public class MethodSummaries implements Iterable<MethodFlow> {
 			@Override
 			public MethodFlow next() {
 				curPair = flowIt.next();
-				return curPair.getO2();
+				return curPair.getRight();
 			}
 
 			@Override
 			public void remove() {
-				flows.remove(curPair.getO1(), curPair.getO2());
+				flows.remove(curPair.getLeft(), curPair.getRight());
 			}
 
 		};

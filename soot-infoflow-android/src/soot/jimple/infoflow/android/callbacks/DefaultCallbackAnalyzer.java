@@ -11,7 +11,8 @@ import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
+
 import soot.MethodOrMethodContext;
 import soot.PackManager;
 import soot.Scene;
@@ -135,7 +136,7 @@ public class DefaultCallbackAnalyzer extends AbstractCallbackAnalyzer implements
 					// Add the methods that have become reachable in the views
 					MultiMap<SootMethod, SootClass> reverseViewCallbacks = new HashMultiMap<>();
 					for (Pair<SootClass, AndroidCallbackDefinition> i : viewCallbacks)
-						reverseViewCallbacks.put(i.getO2().getTargetMethod(), i.getO1());
+						reverseViewCallbacks.put(i.getRight().getTargetMethod(), i.getLeft());
 					while (reachableChangedListener.hasNext()) {
 						SootMethod m = reachableChangedListener.next().method();
 						Set<SootClass> o = reverseViewCallbacks.get(m);
