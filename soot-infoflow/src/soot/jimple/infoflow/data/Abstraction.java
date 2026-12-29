@@ -10,13 +10,17 @@
  ******************************************************************************/
 package soot.jimple.infoflow.data;
 
+import java.util.AbstractSet;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Set;
-
-import com.google.common.collect.Sets;
+import java.util.function.Consumer;
 
 import soot.PrimType;
 import soot.SootMethod;
@@ -606,7 +610,7 @@ public class Abstraction implements Cloneable, FastSolverLinkedNode<Abstraction,
 
 		synchronized (this) {
 			if (this.neighbors == null)
-				this.neighbors = Sets.newIdentityHashSet();
+				this.neighbors = new NeighborSet();
 			return this.neighbors.add(originalAbstraction);
 		}
 	}
@@ -721,6 +725,309 @@ public class Abstraction implements Cloneable, FastSolverLinkedNode<Abstraction,
 		if (TypeUtils.isStringType(bt) && !ap.getCanHaveImmutableAliases())
 			return true;
 		return false;
+	}
+
+	/**
+	 * Identity-based set optimized for the typically very small number of
+	 * neighbors per abstraction. It avoids the table overhead of IdentityHashMap
+	 * for the common small cases and switches to an IdentityHashMap when the set
+	 * grows beyond a small threshold, avoiding quadratic linear scans.
+	 */
+	private static final class NeighborSet extends AbstractSet<Abstraction> {
+
+		private static final int LINEAR_MAX = 16;
+
+		private Abstraction first;
+		private Abstraction[] rest;
+		private IdentityHashMap<Abstraction, Boolean> map;
+		private volatile int size;
+
+		@Override
+		public boolean add(Abstraction a) {
+			IdentityHashMap<Abstraction, Boolean> m = map;
+			if (m != null) {
+				if (m.put(a, Boolean.TRUE) == null) {
+					size = m.size();
+					return true;
+				}
+				return false;
+			}
+			int s = size;
+			if (s == 0) {
+				first = a;
+				size = 1;
+				return true;
+			}
+			if (first == a)
+				return false;
+			int restCount = s - 1;
+			Abstraction[] r = rest;
+			if (r != null) {
+				for (int i = 0; i < restCount; i++)
+					if (r[i] == a)
+						return false;
+			}
+			if (s >= LINEAR_MAX) {
+				m = new IdentityHashMap<>(LINEAR_MAX + 1);
+				m.put(first, Boolean.TRUE);
+				for (int i = 0; i < restCount; i++)
+					m.put(r[i], Boolean.TRUE);
+				m.put(a, Boolean.TRUE);
+				map = m;
+				size = m.size();
+				return true;
+			}
+			if (r == null) {
+				r = new Abstraction[2];
+				rest = r;
+			} else if (restCount == r.length) {
+				r = Arrays.copyOf(r, r.length << 1);
+				rest = r;
+			}
+			r[restCount] = a;
+			size = s + 1;
+			return true;
+		}
+
+		@Override
+		public boolean contains(Object o) {
+			int s = size;
+			IdentityHashMap<Abstraction, Boolean> m = map;
+			if (m != null)
+				return m.containsKey(o);
+			if (s == 0)
+				return false;
+			if (first == o)
+				return true;
+			if (s > 1) {
+				Abstraction[] r = rest;
+				for (int i = 0, n = s - 1; i < n; i++)
+					if (r[i] == o)
+						return true;
+			}
+			return false;
+		}
+
+		@Override
+		public int size() {
+			return size;
+		}
+
+		@Override
+		public boolean isEmpty() {
+			return size == 0;
+		}
+
+		@Override
+		public boolean remove(Object o) {
+			int s = size;
+			IdentityHashMap<Abstraction, Boolean> m = map;
+			if (m != null) {
+				if (m.remove(o) != null) {
+					size = m.size();
+					return true;
+				}
+				return false;
+			}
+			if (s == 0)
+				return false;
+			if (first == o) {
+				if (s == 1) {
+					first = null;
+					size = 0;
+				} else {
+					Abstraction[] r = rest;
+					first = r[0];
+					int last = s - 2;
+					if (last > 0)
+						System.arraycopy(r, 1, r, 0, last);
+					r[last] = null;
+					size = s - 1;
+				}
+				return true;
+			}
+			if (s > 1) {
+				Abstraction[] r = rest;
+				int restCount = s - 1;
+				for (int i = 0; i < restCount; i++) {
+					if (r[i] == o) {
+						int last = restCount - 1;
+						if (i < last)
+							System.arraycopy(r, i + 1, r, i, last - i);
+						r[last] = null;
+						size = s - 1;
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
+		@Override
+		public void clear() {
+			IdentityHashMap<Abstraction, Boolean> m = map;
+			if (m != null)
+				m.clear();
+			first = null;
+			rest = null;
+			map = null;
+			size = 0;
+		}
+
+		@Override
+		public Iterator<Abstraction> iterator() {
+			IdentityHashMap<Abstraction, Boolean> m = map;
+			if (m != null)
+				return new MapNeighborIterator(m);
+			return new NeighborIterator();
+		}
+
+		@Override
+		public void forEach(Consumer<? super Abstraction> action) {
+			int s = size;
+			IdentityHashMap<Abstraction, Boolean> m = map;
+			if (m != null) {
+				for (Abstraction a : m.keySet())
+					action.accept(a);
+				return;
+			}
+			if (s == 0)
+				return;
+			action.accept(first);
+			if (s > 1) {
+				Abstraction[] r = rest;
+				for (int i = 0, n = s - 1; i < n; i++)
+					action.accept(r[i]);
+			}
+		}
+
+		@Override
+		public int hashCode() {
+			int h = 0;
+			int s = size;
+			IdentityHashMap<Abstraction, Boolean> m = map;
+			if (m != null) {
+				for (Abstraction a : m.keySet())
+					h += System.identityHashCode(a);
+				return h;
+			}
+			if (s == 0)
+				return 0;
+			h += System.identityHashCode(first);
+			if (s > 1) {
+				Abstraction[] r = rest;
+				for (int i = 0, n = s - 1; i < n; i++)
+					h += System.identityHashCode(r[i]);
+			}
+			return h;
+		}
+
+		private final class MapNeighborIterator implements Iterator<Abstraction> {
+
+			private final IdentityHashMap<Abstraction, Boolean> map;
+			private final Iterator<Abstraction> iterator;
+			private boolean canRemove;
+
+			MapNeighborIterator(IdentityHashMap<Abstraction, Boolean> map) {
+				this.map = map;
+				this.iterator = map.keySet().iterator();
+			}
+
+			@Override
+			public boolean hasNext() {
+				return iterator.hasNext();
+			}
+
+			@Override
+			public Abstraction next() {
+				Abstraction result = iterator.next();
+				canRemove = true;
+				return result;
+			}
+
+			@Override
+			public void remove() {
+				if (!canRemove)
+					throw new IllegalStateException();
+				iterator.remove();
+				canRemove = false;
+				size = map.size();
+			}
+		}
+
+		private final class NeighborIterator implements Iterator<Abstraction> {
+
+			private int expectedSize = size;
+			private int idx = 0;
+			private int lastIdx = -1;
+
+			@Override
+			public boolean hasNext() {
+				return idx < expectedSize;
+			}
+
+			@Override
+			public Abstraction next() {
+				if (map != null) {
+					while (idx < expectedSize) {
+						Abstraction result = idx == 0 ? first : rest[idx - 1];
+						lastIdx = idx;
+						idx++;
+						if (NeighborSet.this.contains(result))
+							return result;
+					}
+					lastIdx = -1;
+					throw new NoSuchElementException();
+				}
+				if (idx >= expectedSize)
+					throw new NoSuchElementException();
+				lastIdx = idx;
+				Abstraction result;
+				if (idx == 0)
+					result = first;
+				else
+					result = rest[idx - 1];
+				idx++;
+				return result;
+			}
+
+			@Override
+			public void remove() {
+				if (lastIdx < 0)
+					throw new IllegalStateException();
+				final int removeIdx = lastIdx;
+				Abstraction result;
+				if (removeIdx == 0)
+					result = first;
+				else
+					result = rest[removeIdx - 1];
+				NeighborSet.this.remove(result);
+				lastIdx = -1;
+				if (map == null) {
+					expectedSize--;
+					idx = removeIdx;
+				} else {
+					if (removeIdx == 0) {
+						if (expectedSize > 1) {
+							first = rest[0];
+							if (expectedSize > 2)
+								System.arraycopy(rest, 1, rest, 0, expectedSize - 2);
+							rest[expectedSize - 2] = null;
+						} else {
+							first = null;
+						}
+					} else {
+						int arrayIdx = removeIdx - 1;
+						int last = expectedSize - 2;
+						if (arrayIdx < last)
+							System.arraycopy(rest, arrayIdx + 1, rest, arrayIdx, last - arrayIdx);
+						rest[last] = null;
+					}
+					expectedSize--;
+					idx = removeIdx;
+				}
+			}
+		}
 	}
 
 }

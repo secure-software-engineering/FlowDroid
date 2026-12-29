@@ -81,7 +81,7 @@ public class VirtualEdgeTargetCallerCalleeMapper implements ICallerCalleeArgumen
 		else if (ie instanceof InstanceInvokeExpr) {
 			InstanceInvokeExpr iie = (InstanceInvokeExpr) ie;
 			summary = summaries.getVirtualEdgesMatchingSubSig(iie.getBase().getType(),
-					new MethodSubSignature(ie.getMethod().makeRef()));
+					manager.getMethodSubSignature(ie.getMethod()));
 		} else {
 			return null;
 		}

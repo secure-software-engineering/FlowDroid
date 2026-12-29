@@ -3,6 +3,7 @@ package soot.jimple.infoflow.problems.rules.forward;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import soot.Local;
@@ -236,12 +237,21 @@ public class ImplicitPropagtionRule extends AbstractTaintPropagationRule {
 	public Collection<Abstraction> propagateReturnFlow(Collection<Abstraction> callerD1s, Abstraction calleeD1,
 			Abstraction source, Stmt returnStmt, Stmt retSite, Stmt callSite, ByReferenceBoolean killAll) {
 		// Are we inside a conditionally-called method?
-		boolean callerD1sConditional = false;
-		for (Abstraction d1 : callerD1s)
-			if (d1.getAccessPath().isEmpty()) {
-				callerD1sConditional = true;
-				break;
-			}
+		final Abstraction singleCallerD1;
+		if (callerD1s instanceof List && callerD1s.size() == 1)
+			singleCallerD1 = (Abstraction) ((List<?>) callerD1s).get(0);
+		else
+			singleCallerD1 = null;
+		boolean callerD1sConditional = singleCallerD1 != null
+				? singleCallerD1.getAccessPath().isEmpty()
+				: false;
+		if (singleCallerD1 == null) {
+			for (Abstraction d1 : callerD1s)
+				if (d1.getAccessPath().isEmpty()) {
+					callerD1sConditional = true;
+					break;
+				}
+		}
 
 		// Empty access paths are never propagated over return edges
 		if (source.getAccessPath().isEmpty()) {
@@ -258,10 +268,15 @@ public class ImplicitPropagtionRule extends AbstractTaintPropagationRule {
 
 					// If we taint a return value because it is implicit,
 					// we must trigger an alias analysis
-					if (manager.getAliasing().canHaveAliases(def, def.getLeftOp(), abs) && !callerD1sConditional)
-						for (Abstraction d1 : callerD1s)
-							getAliasing().computeAliases(d1, returnStmt, def.getLeftOp(), res,
+					if (manager.getAliasing().canHaveAliases(def, def.getLeftOp(), abs) && !callerD1sConditional) {
+						if (singleCallerD1 != null)
+							getAliasing().computeAliases(singleCallerD1, returnStmt, def.getLeftOp(), res,
 									getManager().getICFG().getMethodOf(callSite), abs);
+						else
+							for (Abstraction d1 : callerD1s)
+								getAliasing().computeAliases(d1, returnStmt, def.getLeftOp(), res,
+										getManager().getICFG().getMethodOf(callSite), abs);
+					}
 					return res;
 				}
 
@@ -290,9 +305,13 @@ public class ImplicitPropagtionRule extends AbstractTaintPropagationRule {
 				if (abs.isImplicit() && abs.getAccessPath().isFieldRef() && !callerD1sConditional) {
 					Set<Abstraction> res = new HashSet<>();
 					res.add(abs);
-					for (Abstraction d1 : callerD1s)
-						getAliasing().computeAliases(d1, callSite, leftOp, res,
+					if (singleCallerD1 != null)
+						getAliasing().computeAliases(singleCallerD1, callSite, leftOp, res,
 								getManager().getICFG().getMethodOf(callSite), abs);
+					else
+						for (Abstraction d1 : callerD1s)
+							getAliasing().computeAliases(d1, callSite, leftOp, res,
+									getManager().getICFG().getMethodOf(callSite), abs);
 				}
 
 				return Collections.singleton(abs);

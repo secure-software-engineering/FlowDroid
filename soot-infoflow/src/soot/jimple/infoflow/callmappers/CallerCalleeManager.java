@@ -32,7 +32,7 @@ public class CallerCalleeManager {
 					.determineVirtualEdgeMapping(manager, ie, callee);
 			if (vedgemapper != null)
 				return vedgemapper;
-			if (!manager.getTypeUtils().isOverriden(new MethodSubSignature(ie.getMethod().makeRef()), callee))
+			if (!manager.getTypeUtils().isOverriden(manager.getMethodSubSignature(ie.getMethod()), callee))
 				return UnknownCallerCalleeMapper.INSTANCE;
 			return IdentityCallerCalleeMapper.INSTANCE;
 		}

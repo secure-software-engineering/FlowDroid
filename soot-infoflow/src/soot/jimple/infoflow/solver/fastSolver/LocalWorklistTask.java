@@ -12,31 +12,31 @@ import soot.jimple.infoflow.solver.executors.InterruptableExecutor;
  * @author Marc Miltenberger
  */
 public abstract class LocalWorklistTask implements Runnable, IExecutorItem {
-	private ArrayDeque<Runnable> localTaskList = new ArrayDeque<>();
+	private ArrayDeque<Runnable> localTaskList;
 	private InterruptableExecutor executor;
 	private static final ThreadLocal<LocalWorklistTask> TASKS = new ThreadLocal<>();
 
 	@Override
 	public final void run() {
 		try {
-			ArrayDeque<Runnable> list = localTaskList;
-			list.add(this);
 			TASKS.set(this);
-			while (true) {
-				Runnable d = list.poll();
-				if (d == null)
-					break;
-				if (d instanceof LocalWorklistTask) {
-					LocalWorklistTask l = (LocalWorklistTask) d;
-					l.runInternal();
-				} else
-					d.run();
+			runInternal();
+			ArrayDeque<Runnable> list = localTaskList;
+			if (list != null) {
+				while (true) {
+					Runnable d = list.poll();
+					if (d == null)
+						break;
+					if (d instanceof LocalWorklistTask) {
+						LocalWorklistTask l = (LocalWorklistTask) d;
+						l.runInternal();
+					} else
+						d.run();
+				}
 			}
-
 		} finally {
 			TASKS.remove();
 		}
-
 	}
 
 	public abstract void runInternal();
@@ -51,10 +51,15 @@ public abstract class LocalWorklistTask implements Runnable, IExecutorItem {
 		if (t != null) {
 			ArrayDeque<Runnable> list = t.localTaskList;
 			InterruptableExecutor executor = t.executor;
-			if (!list.isEmpty() && executor.hasFreeWorkers())
+			if (list != null && !list.isEmpty() && executor.hasFreeWorkers())
 				executor.execute(task);
-			else
+			else {
+				if (list == null) {
+					list = new ArrayDeque<>();
+					t.localTaskList = list;
+				}
 				list.add(task);
+			}
 		}
 	}
 

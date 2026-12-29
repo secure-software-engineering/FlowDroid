@@ -154,7 +154,8 @@ public class FlowInsensitiveSolver<N extends Unit, D extends FastSolverLinkedNod
 				? new ZeroedFlowFunctions<Unit, D, SootMethod>(tabulationProblem.flowFunctions(), zeroValue)
 				: tabulationProblem.flowFunctions();
 		if (flowFunctionCacheBuilder != null) {
-			ffCache = new FlowFunctionCache<Unit, D, SootMethod>(flowFunctions, flowFunctionCacheBuilder);
+			ffCache = new soot.jimple.infoflow.solver.fastSolver.FastFlowFunctionCache<Unit, D, SootMethod>(
+					flowFunctions, flowFunctionCacheBuilder);
 			flowFunctions = ffCache;
 		} else {
 			ffCache = null;
