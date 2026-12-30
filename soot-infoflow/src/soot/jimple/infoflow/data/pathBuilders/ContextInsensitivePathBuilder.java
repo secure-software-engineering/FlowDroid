@@ -167,4 +167,9 @@ public class ContextInsensitivePathBuilder extends ConcurrentAbstractionPathBuil
 			this.computeTaintPaths(incrementalAbs);
 	}
 
+	@Override
+	public void cleanup() {
+		pathCache = new ConcurrentIdentityHashMultiMap<>();
+	}
+
 }

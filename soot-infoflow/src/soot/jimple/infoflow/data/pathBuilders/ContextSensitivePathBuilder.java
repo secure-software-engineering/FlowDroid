@@ -286,6 +286,13 @@ public class ContextSensitivePathBuilder extends ConcurrentAbstractionPathBuilde
 		pathCache = new ConcurrentIdentityHashMultiMap<>();
 	}
 
+	@Override
+	public void cleanup() {
+		pathCache = new ConcurrentIdentityHashMultiMap<>();
+		deferredPaths = new ConcurrentHashSet<>();
+		sourceReachingScaps = new ConcurrentHashSet<>();
+	}
+
 	/**
 	 * Tries to fill up deferred paths toward a source.
 	 */

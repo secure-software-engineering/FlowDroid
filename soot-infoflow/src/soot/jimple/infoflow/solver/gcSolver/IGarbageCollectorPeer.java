@@ -20,4 +20,10 @@ public interface IGarbageCollectorPeer<A> {
 	public boolean hasActiveDependencies(A abstraction);
 
 	public void notifySolverTerminated();
+
+	/**
+	 * Releases all resources held by this peer. Implementations must be idempotent.
+	 */
+	default void cleanup() {
+	}
 }

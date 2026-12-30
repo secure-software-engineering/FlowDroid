@@ -387,6 +387,25 @@ public abstract class AbstractInfoflowProblem extends DefaultJimpleIFDSTabulatio
 	}
 
 	/**
+	 * Releases intermediate analysis state while keeping the computed results
+	 * available for path reconstruction.
+	 */
+	public void cleanup() {
+		initialSeeds.clear();
+		if (activationUnitsToCallSites != null)
+			activationUnitsToCallSites = new ConcurrentHashMap<>();
+		if (propagationRules != null)
+			propagationRules.cleanup();
+	}
+
+	/**
+	 * Releases the stored result abstractions after path reconstruction
+	 */
+	public void cleanupResults() {
+		results.cleanup();
+	}
+
+	/**
 	 * Checks whether the arguments of a given invoke expression
 	 * has a reference to a given base object while ignoring the given index
 	 * @param e the invoke expr

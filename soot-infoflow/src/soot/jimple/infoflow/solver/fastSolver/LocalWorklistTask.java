@@ -23,7 +23,12 @@ public abstract class LocalWorklistTask implements Runnable, IExecutorItem {
 			runInternal();
 			ArrayDeque<Runnable> list = localTaskList;
 			if (list != null) {
+				InterruptableExecutor currentExecutor = this.executor;
 				while (true) {
+					if (currentExecutor != null && currentExecutor.isInterrupted()) {
+						localTaskList = null;
+						break;
+					}
 					Runnable d = list.poll();
 					if (d == null)
 						break;
@@ -51,6 +56,8 @@ public abstract class LocalWorklistTask implements Runnable, IExecutorItem {
 		if (t != null) {
 			ArrayDeque<Runnable> list = t.localTaskList;
 			InterruptableExecutor executor = t.executor;
+			if (executor != null && executor.isInterrupted())
+				return;
 			if (list != null && !list.isEmpty() && executor.hasFreeWorkers())
 				executor.execute(task);
 			else {

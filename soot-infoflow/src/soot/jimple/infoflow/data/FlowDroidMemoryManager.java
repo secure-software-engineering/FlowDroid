@@ -271,4 +271,13 @@ public class FlowDroidMemoryManager implements IMemoryManager<Abstraction, Unit>
 		return relatedCallSite != null && erasePathData != PathDataErasureMode.EraseAll;
 	}
 
+	/**
+	 * Clears the caches used while building abstractions. Statistics and
+	 * configuration are retained.
+	 */
+	public void cleanup() {
+		apCache = new ConcurrentHashMap<>();
+		absCache = new ConcurrentHashMap<>();
+	}
+
 }

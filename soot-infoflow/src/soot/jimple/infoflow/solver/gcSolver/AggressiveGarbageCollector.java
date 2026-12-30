@@ -3,7 +3,7 @@ package soot.jimple.infoflow.solver.gcSolver;
 import java.util.Iterator;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.apache.commons.lang3.tuple.Pair;
+import heros.solver.Pair;
 import heros.solver.PathEdge;
 import soot.SootMethod;
 import soot.jimple.toolkits.ide.icfg.BiDiInterproceduralCFG;

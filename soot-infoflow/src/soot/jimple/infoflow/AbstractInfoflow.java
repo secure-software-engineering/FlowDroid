@@ -1087,6 +1087,7 @@ public abstract class AbstractInfoflow implements IInfoflow {
 				solverPeerGroup = new DefaultSolverPeerGroup();
 				break;
 			}
+			final ISolverPeerGroup currentPeerGroup = solverPeerGroup;
 
 			// Initialize the alias analysis
 			Abstraction zeroValue = Abstraction.getZeroAbstraction(manager.getConfig().getFlowSensitiveAliasing());
@@ -1133,6 +1134,7 @@ public abstract class AbstractInfoflow implements IInfoflow {
 
 			IInfoflowSolver additionalSolver = null;
 			IInfoflowSolver additionalAliasSolver = null;
+			IAliasingStrategy reverseAliasingStrategy = null;
 			INativeCallHandler additionalNativeCallHandler = null;
 			if (config.getAdditionalFlowsEnabled()) {
 				// Add the SecondaryFlowGenerator to the main forward taint analysis
@@ -1176,7 +1178,7 @@ public abstract class AbstractInfoflow implements IInfoflow {
 				additionalProblem.setNativeCallHandler(additionalNativeCallHandler);
 
 				// Initialize the alias analysis
-				IAliasingStrategy reverseAliasingStrategy = createBackwardAliasAnalysis(additionalManager, sourcesSinks,
+				reverseAliasingStrategy = createBackwardAliasAnalysis(additionalManager, sourcesSinks,
 						iCfg, executor, memoryManager);
 				if (reverseAliasingStrategy.getSolver() != null)
 					reverseAliasingStrategy.getSolver().getTabulationProblem().getManager()
@@ -1310,44 +1312,77 @@ public abstract class AbstractInfoflow implements IInfoflow {
 				if (timeoutWatcher != null)
 					timeoutWatcher.stop();
 				memoryWatcher.removeSolver((IMemoryBoundedSolver) forwardSolver);
-				forwardSolver.cleanup();
-				forwardProblem = null;
 
-				solverPeerGroup = null;
-
-				// Remove the alias analysis from memory
-				aliasing = null;
-				if (aliasingStrategy.getSolver() != null) {
-					aliasingStrategy.getSolver().terminate();
-					memoryWatcher.removeSolver((IMemoryBoundedSolver) aliasingStrategy.getSolver());
+				if (aliasingStrategy != null) {
+					if (aliasingStrategy.getSolver() != null) {
+						aliasingStrategy.getSolver().terminate();
+						memoryWatcher.removeSolver((IMemoryBoundedSolver) aliasingStrategy.getSolver());
+					}
+					aliasingStrategy.cleanup();
+					aliasingStrategy = null;
 				}
-				aliasingStrategy.cleanup();
-				aliasingStrategy = null;
+				if (backwardSolver != null) {
+					backwardSolver.cleanup();
+					backwardSolver = null;
+				}
+				aliasing = null;
+
+				forwardSolver.cleanup();
+				if (forwardProblem != null)
+					forwardProblem.cleanup();
 
 				if (config.getIncrementalResultReporting())
 					res = null;
-				iCfg.purge();
 
 				// Clean up possible additional flow things
-				if (manager.additionalManager != null) {
+				if (additionalSolver != null) {
+					AbstractInfoflowProblem additionalProblem = additionalSolver.getTabulationProblem();
+					if (additionalProblem != null) {
+						additionalProblem.cleanup();
+						additionalProblem.cleanupResults();
+					}
 					additionalSolver.cleanup();
 					memoryWatcher.removeSolver((IMemoryBoundedSolver) additionalSolver);
 					additionalSolver = null;
-
+				}
+				if (manager != null && manager.additionalManager != null) {
 					manager.additionalManager.setAliasing(null);
-					additionalAliasSolver.cleanup();
-					memoryWatcher.removeSolver((IMemoryBoundedSolver) additionalAliasSolver);
-					additionalAliasSolver = null;
-
+					if (reverseAliasingStrategy != null) {
+						reverseAliasingStrategy.cleanup();
+						reverseAliasingStrategy = null;
+					}
+					if (additionalAliasSolver != null) {
+						additionalAliasSolver.cleanup();
+						memoryWatcher.removeSolver((IMemoryBoundedSolver) additionalAliasSolver);
+						additionalAliasSolver = null;
+					}
 					manager.additionalManager.cleanup();
 					manager.additionalManager = null;
+				} else {
+					if (reverseAliasingStrategy != null) {
+						reverseAliasingStrategy.cleanup();
+						reverseAliasingStrategy = null;
+					}
+					if (additionalAliasSolver != null) {
+						additionalAliasSolver.cleanup();
+						memoryWatcher.removeSolver((IMemoryBoundedSolver) additionalAliasSolver);
+						additionalAliasSolver = null;
+					}
 				}
+
+				if (currentPeerGroup != null)
+					currentPeerGroup.cleanup();
+				solverPeerGroup = null;
+
+				iCfg.purge();
 
 				// Clean up the manager. Make sure to free objects, even if
 				// the manager is still held by other objects
 				if (manager != null)
 					manager.cleanup();
 				manager = null;
+				if (memoryManager != null)
+					memoryManager.cleanup();
 
 				// Report the remaining memory consumption
 				Runtime.getRuntime().gc();
@@ -1357,6 +1392,11 @@ public abstract class AbstractInfoflow implements IInfoflow {
 				beforePathReconstruction = System.nanoTime();
 				// Reconstruct the paths from source to sink
 				reconstructPaths(builder, resultExecutor, res);
+				res = null;
+				if (forwardProblem != null) {
+					forwardProblem.cleanupResults();
+					forwardProblem = null;
+				}
 			} finally {
 				// Terminate the executor
 				if (resultExecutor != null)
@@ -1370,7 +1410,14 @@ public abstract class AbstractInfoflow implements IInfoflow {
 					IInfoflowSolver solver = aliasingStrategy.getSolver();
 					if (solver != null)
 						solver.terminate();
+					aliasingStrategy.cleanup();
+					aliasingStrategy = null;
 				}
+				if (backwardSolver != null) {
+					backwardSolver.cleanup();
+					backwardSolver = null;
+				}
+				aliasing = null;
 
 				// Do we have any more sources?
 				hasMoreSources = oneSourceAtATime != null && oneSourceAtATime.hasNextSource();
@@ -1381,10 +1428,43 @@ public abstract class AbstractInfoflow implements IInfoflow {
 				// Get rid of all the stuff that's still floating around in
 				// memory
 				forwardSolver.cleanup();
-				forwardProblem = null;
-				if (manager != null)
+				if (forwardProblem != null) {
+					forwardProblem.cleanup();
+					forwardProblem.cleanupResults();
+					forwardProblem = null;
+				}
+				if (additionalSolver != null) {
+					AbstractInfoflowProblem additionalProblem = additionalSolver.getTabulationProblem();
+					if (additionalProblem != null) {
+						additionalProblem.cleanup();
+						additionalProblem.cleanupResults();
+					}
+					additionalSolver.cleanup();
+					additionalSolver = null;
+				}
+				if (reverseAliasingStrategy != null) {
+					reverseAliasingStrategy.cleanup();
+					reverseAliasingStrategy = null;
+				}
+				if (additionalAliasSolver != null) {
+					additionalAliasSolver.cleanup();
+					additionalAliasSolver = null;
+				}
+				if (manager != null) {
+					if (manager.additionalManager != null) {
+						manager.additionalManager.setAliasing(null);
+						manager.additionalManager.cleanup();
+						manager.additionalManager = null;
+					}
 					manager.cleanup();
-				manager = null;
+					manager = null;
+				}
+				if (currentPeerGroup != null)
+					currentPeerGroup.cleanup();
+				solverPeerGroup = null;
+				if (memoryManager != null)
+					memoryManager.cleanup();
+				iCfg.purge();
 			}
 
 			// Make sure that we are in a sensible state even if we ran out
@@ -1437,8 +1517,10 @@ public abstract class AbstractInfoflow implements IInfoflow {
 	 */
 	protected void reconstructPaths(IAbstractionPathBuilder builder, InterruptableExecutor executor,
 			Set<AbstractionAtSink> ifdsResults) {
-		if (ifdsResults.isEmpty())
+		if (ifdsResults.isEmpty()) {
+			builder.cleanup();
 			return;
+		}
 
 		FlowDroidTimeoutWatcher pathTimeoutWatcher = null;
 
@@ -1513,6 +1595,7 @@ public abstract class AbstractInfoflow implements IInfoflow {
 			// Make sure to stop the watcher thread
 			if (pathTimeoutWatcher != null)
 				pathTimeoutWatcher.stop();
+			builder.cleanup();
 		}
 	}
 
@@ -1545,20 +1628,26 @@ public abstract class AbstractInfoflow implements IInfoflow {
 
 		// Not really nice, but sometimes Heros returns before all
 		// executor tasks are actually done. This way, we give it a
-		// chance to terminate gracefully before moving on.
+		// chance to terminate gracefully before moving on. On forced
+		// termination, a worker may still be draining local tasks that
+		// keep the abstraction graph reachable, so wait until the
+		// executor has no workers left before releasing solver state.
 		int terminateTries = 0;
-		while (terminateTries < 10) {
-			if (executor.getActiveCount() != 0 || !executor.isTerminated()) {
+		boolean terminateErrorLogged = false;
+		while (executor.getActiveCount() != 0 || executor.getPoolSize() != 0) {
+			if (terminateTries < 10) {
 				terminateTries++;
-				try {
-					Thread.sleep(500);
-				} catch (InterruptedException e) {
-					logger.error("Could not wait for executor termination", e);
-				}
-			} else
-				break;
+			} else if (!terminateErrorLogged) {
+				logger.error("Executor did not terminate gracefully");
+				terminateErrorLogged = true;
+			}
+			try {
+				Thread.sleep(terminateTries <= 10 ? 500 : 100);
+			} catch (InterruptedException e) {
+				logger.error("Could not wait for executor termination", e);
+			}
 		}
-		if (executor.getActiveCount() != 0 || !executor.isTerminated())
+		if (!terminateErrorLogged && (executor.getActiveCount() != 0 || !executor.isTerminated()))
 			logger.error("Executor did not terminate gracefully");
 		if (executor.getException() != null) {
 			throw new RuntimeException("An exception has occurred in an executor", executor.getException());

@@ -24,4 +24,11 @@ public interface IPropagationStrategy<N, D extends FastSolverLinkedNode<D, N>, I
      * @return collection of successors
      */
     Collection<N> getStartPointsOf(SootMethod sm, D d);
+
+    /**
+     * Releases all cached resources held by this propagation strategy.
+     * Implementations must be idempotent.
+     */
+    default void cleanup() {
+    }
 }

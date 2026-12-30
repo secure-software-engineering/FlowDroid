@@ -61,4 +61,11 @@ public interface IAbstractionPathBuilder extends IMemoryBoundedSolver {
 	 */
 	public void runIncrementalPathComputation();
 
+	/**
+	 * Releases cached path reconstruction state that is no longer needed after the
+	 * final path reconstruction has finished. Implementations must be idempotent.
+	 */
+	default void cleanup() {
+	}
+
 }

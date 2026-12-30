@@ -676,6 +676,9 @@ public class InfoflowCFG implements IInfoflowCFG {
 
 		unitsToDominator.invalidateAll();
 		unitsToDominator.cleanUp();
+
+		unitsToDominatorFinder.invalidateAll();
+		unitsToDominatorFinder.cleanUp();
 	}
 
 }

@@ -239,7 +239,13 @@ public class InfoflowManager {
 	 */
 	public void cleanup() {
 		mainSolver = null;
+		aliasSolver = null;
 		aliasing = null;
+		methodSubSignatureCache.clear();
+		if (taintWrapper != null)
+			taintWrapper.cleanup();
+		if (globalTaintManager != null)
+			globalTaintManager.cleanup();
 	}
 
 	public void setAliasing(Aliasing aliasing) {

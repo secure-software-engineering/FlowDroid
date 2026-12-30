@@ -14,8 +14,8 @@ public class InterruptableExecutor extends CountingThreadPoolExecutor {
 
 	protected static final Logger logger = LoggerFactory.getLogger(InterruptableExecutor.class);
 
-	private boolean interrupted = false;
-	private boolean terminated = false;
+	private volatile boolean interrupted = false;
+	private volatile boolean terminated = false;
 
 	public InterruptableExecutor(int corePoolSize, int maximumPoolSize, long keepAliveTime, TimeUnit unit,
 			BlockingQueue<Runnable> workQueue) {
@@ -111,6 +111,10 @@ public class InterruptableExecutor extends CountingThreadPoolExecutor {
 	@Override
 	public boolean isTerminated() {
 		return terminated || super.isTerminated();
+	}
+
+	public boolean isInterrupted() {
+		return interrupted;
 	}
 
 	public boolean hasFreeWorkers() {

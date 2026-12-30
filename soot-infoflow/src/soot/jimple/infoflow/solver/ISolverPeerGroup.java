@@ -38,4 +38,11 @@ public interface ISolverPeerGroup {
      * @return true if the added record is new
      */
     boolean addIncoming(SootMethod m, Abstraction d3, Unit n, Abstraction d1, Abstraction d2);
+
+    /**
+     * Releases all resources held by this peer group after the solvers have
+     * finished. Implementations must be idempotent.
+     */
+    default void cleanup() {
+    }
 }

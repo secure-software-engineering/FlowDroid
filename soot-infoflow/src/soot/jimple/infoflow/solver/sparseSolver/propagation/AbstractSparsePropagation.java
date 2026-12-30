@@ -131,7 +131,7 @@ public abstract class AbstractSparsePropagation implements IPropagationStrategy<
     protected final AbstractInfoflowProblem problem;
 
     // Maps nodes to successors
-    private final ConcurrentHashMap<SCFGNode, Collection<Unit>> sparseCfg = new ConcurrentHashMap<>();
+    private ConcurrentHashMap<SCFGNode, Collection<Unit>> sparseCfg = new ConcurrentHashMap<>();
 
     protected AbstractSparsePropagation(AbstractInfoflowProblem problem) {
         this.problem = problem;
@@ -176,5 +176,10 @@ public abstract class AbstractSparsePropagation implements IPropagationStrategy<
      */
     protected Collection<Unit> getSuccessors(SCFGNode node) {
         return sparseCfg.computeIfAbsent(node, this::computeSuccessors);
+    }
+
+    @Override
+    public void cleanup() {
+        sparseCfg = new ConcurrentHashMap<>();
     }
 }

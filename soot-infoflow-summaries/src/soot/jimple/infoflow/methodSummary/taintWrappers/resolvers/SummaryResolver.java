@@ -284,4 +284,12 @@ public class SummaryResolver {
 		return methodToImplFlows.getUnchecked(query);
 	}
 
+	/**
+	 * Releases the cached summary resolutions
+	 */
+	public void cleanup() {
+		methodToImplFlows.invalidateAll();
+		methodToImplFlows.cleanUp();
+	}
+
 }

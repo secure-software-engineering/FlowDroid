@@ -20,6 +20,7 @@ import soot.Unit;
 import soot.jimple.infoflow.data.Abstraction;
 import soot.jimple.infoflow.problems.AbstractInfoflowProblem;
 import soot.jimple.infoflow.solver.EndSummary;
+import soot.jimple.infoflow.solver.gcSolver.IGarbageCollector;
 import soot.jimple.infoflow.solver.IFollowReturnsPastSeedsHandler;
 import soot.jimple.infoflow.solver.IInfoflowSolver;
 import soot.jimple.infoflow.solver.IncomingRecord;
@@ -132,11 +133,19 @@ public class InfoflowSolver extends IFDSSolver<Unit, Abstraction, IInfoflowCFG>
 
 	@Override
 	public void cleanup() {
+		IGarbageCollector<?, ?> collector = this.garbageCollector;
+		if (collector != null) {
+			collector.cleanup();
+			this.garbageCollector = null;
+		}
+		this.solverPeerGroup = null;
+		this.abstDependencyGraph = null;
 		this.jumpFunctions = new ConcurrentHashMultiMap<>();
 		this.incoming.clear();
 		this.endSummary.clear();
 		if (this.ffCache != null)
 			this.ffCache.invalidate();
+		this.memoryManager = null;
 	}
 
 	@Override

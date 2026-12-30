@@ -38,5 +38,12 @@ public interface IMemoryManager<D, N> {
 	 * false
 	 */
 	public boolean isEssentialJoinPoint(D abs, N relatedCallSite);
+
+	/**
+	 * Releases all cached resources held by this memory manager. Implementations
+	 * must be idempotent.
+	 */
+	default void cleanup() {
+	}
 	
 }

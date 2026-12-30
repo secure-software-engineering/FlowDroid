@@ -23,4 +23,11 @@ public interface IGCReferenceProvider<A> {
 	 */
 	public Set<A> getAbstractionReferences(A abstraction);
 
+	/**
+	 * Releases all cached resources held by this reference provider. Implementations
+	 * must be idempotent.
+	 */
+	default void cleanup() {
+	}
+
 }

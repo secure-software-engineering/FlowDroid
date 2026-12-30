@@ -79,6 +79,7 @@ public class FlowDroidMemoryWatcher extends AbstractSolverWatcher {
 	@Override
 	public void close() {
 		warningSystem.close();
+		super.close();
 	}
 
 	/**

@@ -19,7 +19,7 @@ public class DefaultSolverPeerGroup implements ISolverPeerGroup {
 	// edges going along calls
 	// see CC 2010 paper by Naeem, Lhotak and Rodriguez
 	@SynchronizedBy("consistent lock on field")
-	protected final ConcurrentHashMultiMap<Pair<SootMethod, Abstraction>, IncomingRecord<Unit, Abstraction>> incoming = new ConcurrentHashMultiMap<>();
+	protected ConcurrentHashMultiMap<Pair<SootMethod, Abstraction>, IncomingRecord<Unit, Abstraction>> incoming = new ConcurrentHashMultiMap<>();
 
 	protected Set<IInfoflowSolver> solvers = new HashSet<>();
 
@@ -34,6 +34,12 @@ public class DefaultSolverPeerGroup implements ISolverPeerGroup {
 	@Override
 	public Set<IncomingRecord<Unit, Abstraction>> incoming(Abstraction d1, SootMethod m) {
 		return incoming.get(new Pair<>(m, d1));
+	}
+
+	@Override
+	public void cleanup() {
+		incoming = new ConcurrentHashMultiMap<>();
+		solvers = new HashSet<>();
 	}
 
 	@Override

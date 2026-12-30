@@ -40,4 +40,10 @@ public class OnDemandReferenceProvider<N> extends AbstractReferenceProvider<Soot
 		return methodToReferences.getUnchecked(method);
 	}
 
+	@Override
+	public void cleanup() {
+		methodToReferences.invalidateAll();
+		methodToReferences.cleanUp();
+	}
+
 }

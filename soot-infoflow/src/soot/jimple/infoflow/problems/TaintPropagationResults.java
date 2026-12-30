@@ -38,9 +38,9 @@ public class TaintPropagationResults {
 	}
 
 	protected final InfoflowManager manager;
-	protected final MyConcurrentHashMap<AbstractionAtSink, Abstraction> results = new MyConcurrentHashMap<AbstractionAtSink, Abstraction>();
+	protected MyConcurrentHashMap<AbstractionAtSink, Abstraction> results = new MyConcurrentHashMap<AbstractionAtSink, Abstraction>();
 
-	protected final Set<OnTaintPropagationResultAdded> resultAddedHandlers = new HashSet<>();
+	protected Set<OnTaintPropagationResultAdded> resultAddedHandlers = new HashSet<>();
 
 	/**
 	 * Creates a new instance of the TaintPropagationResults class
@@ -129,6 +129,14 @@ public class TaintPropagationResults {
 	 */
 	public int size() {
 		return results == null ? 0 : results.size();
+	}
+
+	/**
+	 * Releases the stored result abstractions and result handlers
+	 */
+	public void cleanup() {
+		results = new MyConcurrentHashMap<>();
+		resultAddedHandlers = new HashSet<>();
 	}
 
 	@Override

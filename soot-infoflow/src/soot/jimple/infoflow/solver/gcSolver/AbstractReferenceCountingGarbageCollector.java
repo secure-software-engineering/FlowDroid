@@ -22,7 +22,7 @@ public abstract class AbstractReferenceCountingGarbageCollector<N, D, A> extends
 		implements IGarbageCollectorPeer<A> {
 
 	protected ConcurrentCountingMap<A> jumpFnCounter = new ConcurrentCountingMap<>();
-	protected final Set<A> gcScheduleSet = new ConcurrentHashSet<>();
+	protected Set<A> gcScheduleSet = new ConcurrentHashSet<>();
 	protected final AtomicInteger gcedAbstractions = new AtomicInteger();
 	protected final AtomicInteger gcedEdges = new AtomicInteger();
 	protected final ExtendedAtomicInteger edgeCounterForThreshold = new ExtendedAtomicInteger();
@@ -196,6 +196,15 @@ public abstract class AbstractReferenceCountingGarbageCollector<N, D, A> extends
 	 */
 	public void setCheckChangeCounter(boolean checkChangeCounter) {
 		this.checkChangeCounter = checkChangeCounter;
+	}
+
+	@Override
+	public void cleanup() {
+		super.cleanup();
+		jumpFnCounter = new ConcurrentCountingMap<>();
+		gcScheduleSet = new ConcurrentHashSet<>();
+		oldEdges = new HashSet<>();
+		peerGroup = null;
 	}
 
 }

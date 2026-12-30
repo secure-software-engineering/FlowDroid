@@ -37,7 +37,12 @@ import soot.jimple.infoflow.util.ByReferenceBoolean;
  */
 public class ImplicitPropagtionRule extends AbstractTaintPropagationRule {
 
-	private final MyConcurrentHashMap<Unit, Set<Abstraction>> implicitTargets = new MyConcurrentHashMap<Unit, Set<Abstraction>>();
+	private MyConcurrentHashMap<Unit, Set<Abstraction>> implicitTargets = new MyConcurrentHashMap<Unit, Set<Abstraction>>();
+
+	@Override
+	public void cleanup() {
+		implicitTargets = new MyConcurrentHashMap<>();
+	}
 
 	@Override
 	public Collection<Abstraction> propagateNormalFlow(Abstraction d1, Abstraction source, Stmt stmt, Stmt destStmt,

@@ -22,7 +22,7 @@ public class ThreadedGarbageCollector<N, D> extends MethodLevelReferenceCounting
 
 	private class GCThread extends Thread {
 
-		private boolean finished = false;
+		private volatile boolean finished = false;
 
 		public GCThread() {
 			setName("IFDS Garbage Collector");
@@ -94,7 +94,32 @@ public class ThreadedGarbageCollector<N, D> extends MethodLevelReferenceCounting
 		logger.info(String.format("Remaining Path edges count is %d", getRemainingPathEdgeCount()));
 		logger.info(String.format("Recorded Maximum Path edges count is %d", getMaxPathEdgeCount()));
 		logger.info(String.format("Recorded Maximum memory consumption is %d", getMaxMemoryConsumption()));
-		gcThread.finish();
+		GCThread thread = gcThread;
+		if (thread != null)
+			thread.finish();
+	}
+
+	@Override
+	public void cleanup() {
+		GCThread thread = gcThread;
+		if (thread != null) {
+			thread.finish();
+			if (thread != Thread.currentThread()) {
+				boolean interrupted = false;
+				for (;;) {
+					try {
+						thread.join();
+						break;
+					} catch (InterruptedException e) {
+						interrupted = true;
+					}
+				}
+				if (interrupted)
+					Thread.currentThread().interrupt();
+			}
+			gcThread = null;
+		}
+		super.cleanup();
 	}
 
 	/**

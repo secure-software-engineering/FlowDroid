@@ -128,15 +128,15 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 	protected IContainerStrategyFactory containerStrategyFactory;
 
 	protected SummaryApplicationAI aiAgent = null;
-	private final ConcurrentHashMap<String, Set<SootMethod>> hierarchyImplementorCache = new ConcurrentHashMap<>();
-	private final ConcurrentHashMap<String, SootField> fieldCache = new ConcurrentHashMap<>();
-	private final ConcurrentHashMap<String, Type> typeCache = new ConcurrentHashMap<>();
-	private final Set<String> missingFieldCache = ConcurrentHashMap.newKeySet();
-	private final Set<String> missingTypeCache = ConcurrentHashMap.newKeySet();
-	private final Set<Pair<Abstraction, SootMethod>> spawnedUserCodeContexts = ConcurrentHashMap.newKeySet();
-	private final ConcurrentHashMap<SootMethod, Boolean> supportsCalleeMethodCache = new ConcurrentHashMap<>();
-	private final ConcurrentHashMap<Stmt, Boolean> supportsCalleeStatementCache = new ConcurrentHashMap<>();
-	private final ConcurrentHashMap<Stmt, Boolean> isExclusiveCache = new ConcurrentHashMap<>();
+	private ConcurrentHashMap<String, Set<SootMethod>> hierarchyImplementorCache = new ConcurrentHashMap<>();
+	private ConcurrentHashMap<String, SootField> fieldCache = new ConcurrentHashMap<>();
+	private ConcurrentHashMap<String, Type> typeCache = new ConcurrentHashMap<>();
+	private Set<String> missingFieldCache = ConcurrentHashMap.newKeySet();
+	private Set<String> missingTypeCache = ConcurrentHashMap.newKeySet();
+	private Set<Pair<Abstraction, SootMethod>> spawnedUserCodeContexts = ConcurrentHashMap.newKeySet();
+	private ConcurrentHashMap<SootMethod, Boolean> supportsCalleeMethodCache = new ConcurrentHashMap<>();
+	private ConcurrentHashMap<Stmt, Boolean> supportsCalleeStatementCache = new ConcurrentHashMap<>();
+	private ConcurrentHashMap<Stmt, Boolean> isExclusiveCache = new ConcurrentHashMap<>();
 
 	/**
 	 * Handler that is used for injecting taints from callbacks implemented in user
@@ -457,6 +457,24 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		// If we have a fallback wrapper, we need to initialize that one as well
 		if (fallbackWrapper != null)
 			fallbackWrapper.initialize(manager);
+	}
+
+	@Override
+	public void cleanup() {
+		this.hierarchyImplementorCache = new ConcurrentHashMap<>();
+		this.fieldCache = new ConcurrentHashMap<>();
+		this.typeCache = new ConcurrentHashMap<>();
+		this.missingFieldCache = ConcurrentHashMap.newKeySet();
+		this.missingTypeCache = ConcurrentHashMap.newKeySet();
+		this.spawnedUserCodeContexts = ConcurrentHashMap.newKeySet();
+		this.supportsCalleeMethodCache = new ConcurrentHashMap<>();
+		this.supportsCalleeStatementCache = new ConcurrentHashMap<>();
+		this.isExclusiveCache = new ConcurrentHashMap<>();
+		this.userCodeTaints = new ConcurrentHashMultiMap<>();
+		if (this.summaryResolver != null)
+			this.summaryResolver.cleanup();
+		if (this.fallbackWrapper != null)
+			this.fallbackWrapper.cleanup();
 	}
 
 	class HierarchyInjector implements PreAnalysisHandler {
