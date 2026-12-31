@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -712,12 +713,12 @@ public abstract class AbstractCallbackAnalyzer {
 		ExceptionalUnitGraph g = ExceptionalUnitGraphFactory.createExceptionalUnitGraph(m.getActiveBody());
 		SimpleLocalDefs lds = new SimpleLocalDefs(g);
 
-		List<Pair<Local, Stmt>> toSearch = new ArrayList<>();
+		ArrayDeque<Pair<Local, Stmt>> toSearch = new ArrayDeque<>();
 		Set<Pair<Local, Stmt>> doneSet = new HashSet<>();
 		toSearch.add(Pair.of(l, s));
 
 		while (!toSearch.isEmpty()) {
-			Pair<Local, Stmt> pair = toSearch.remove(0);
+			Pair<Local, Stmt> pair = toSearch.removeFirst();
 			if (doneSet.add(pair)) {
 				List<Unit> defs = lds.getDefsOfAt(pair.getLeft(), pair.getRight());
 				for (Unit def : defs) {

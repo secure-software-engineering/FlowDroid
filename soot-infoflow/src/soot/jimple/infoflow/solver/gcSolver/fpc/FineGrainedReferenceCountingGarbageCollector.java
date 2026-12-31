@@ -140,11 +140,7 @@ public abstract class FineGrainedReferenceCountingGarbageCollector<N, D>
 
 	@Override
 	protected void onAfterRemoveEdges() {
-		int pec = 0;
-		for (Integer i : jumpFnCounter.values()) {
-			pec += i;
-		}
-		this.maxPathEdgeCount = Math.max(this.maxPathEdgeCount, pec);
+		this.maxPathEdgeCount = Math.max(this.maxPathEdgeCount, getCurrentPathEdgeCount());
 		this.maxMemoryConsumption = Math.max(this.maxMemoryConsumption, getUsedMemory());
 	}
 

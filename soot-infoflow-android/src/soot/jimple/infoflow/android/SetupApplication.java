@@ -12,6 +12,7 @@ package soot.jimple.infoflow.android;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -1583,9 +1584,9 @@ public class SetupApplication implements ITaintWrapperDataFlowAnalysis {
 		// In one-component-at-a-time, we do not have a single entry point
 		// creator. For every entry point, run the data flow analysis.
 		if (config.getOneComponentAtATime()) {
-			List<SootClass> entrypointWorklist = new ArrayList<>(entrypoints);
+			ArrayDeque<SootClass> entrypointWorklist = new ArrayDeque<>(entrypoints);
 			while (!entrypointWorklist.isEmpty()) {
-				SootClass entrypoint = entrypointWorklist.remove(0);
+				SootClass entrypoint = entrypointWorklist.removeFirst();
 				processEntryPoint(sourcesAndSinks, resultAggregator, entrypointWorklist.size(), entrypoint);
 			}
 		} else

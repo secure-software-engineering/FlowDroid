@@ -2,12 +2,11 @@ package soot.jimple.infoflow.methodSummary.taintWrappers;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
-import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -191,7 +190,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 				ClassSummaries summaries = getFlowSummariesForMethod(sCallSite, sCallSite.getInvokeExpr().getMethod(),
 						null);
 
-				List<AccessPathPropagator> worklist = new ArrayList<>();
+				ArrayDeque<AccessPathPropagator> worklist = new ArrayDeque<>();
 				for (MethodFlow flow : summaries.getAllFlows()) {
 					FlowSource src = flow.source();
 					FlowSink tgt = flow.sink();
@@ -289,7 +288,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 
 				// Apply the aggregated propagators
 				AccessPathPropagator rootPropagator = getOriginalCallSite(propagator);
-				Set<AccessPath> resultAPs = applyFlowsIterative(flowsInTarget, new ArrayList<>(workSet), reverseFlows,
+				Set<AccessPath> resultAPs = applyFlowsIterative(flowsInTarget, new ArrayDeque<>(workSet), reverseFlows,
 						rootPropagator.getStmt(), d2, true);
 
 				// Propagate the access paths
@@ -932,7 +931,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 				continue;
 
 			// Check whether the incoming taint matches a clear
-			List<AccessPathPropagator> workList = new ArrayList<AccessPathPropagator>();
+			ArrayDeque<AccessPathPropagator> workList = new ArrayDeque<>();
 			boolean preventPropagation = false;
 			for (Taint taint : taintsFromAP) {
 				boolean killTaint = false;
@@ -1006,12 +1005,13 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 	 * @param killIncomingTaint
 	 * @return The set of outgoing access paths
 	 */
-	private Set<AccessPath> applyFlowsIterative(MethodSummaries flowsInCallee, List<AccessPathPropagator> workList,
-			boolean reverseFlows, Stmt stmt, Abstraction incoming, boolean killIncomingTaint) {
+	private Set<AccessPath> applyFlowsIterative(MethodSummaries flowsInCallee,
+			ArrayDeque<AccessPathPropagator> workList, boolean reverseFlows, Stmt stmt, Abstraction incoming,
+			boolean killIncomingTaint) {
 		Set<AccessPath> res = null;
 		Set<AccessPathPropagator> doneSet = new HashSet<AccessPathPropagator>(workList);
 		while (!workList.isEmpty()) {
-			final AccessPathPropagator curPropagator = workList.remove(0);
+			final AccessPathPropagator curPropagator = workList.removeFirst();
 			final GapDefinition curGap = curPropagator.getGap();
 			// Make sure we don't have invalid data
 			if (curGap != null && curPropagator.getParent() == null)
@@ -1491,12 +1491,12 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 
 	private Set<SootMethod> computeHierarchyImplementors(SootMethod method, String subSig) {
 		Set<SootMethod> implementors = new HashSet<SootMethod>();
-		List<SootClass> workList = new ArrayList<SootClass>();
+		ArrayDeque<SootClass> workList = new ArrayDeque<>();
 		workList.add(method.getDeclaringClass());
 		Set<SootClass> doneSet = new HashSet<SootClass>();
 
 		while (!workList.isEmpty()) {
-			SootClass curClass = workList.remove(0);
+			SootClass curClass = workList.removeFirst();
 			if (!doneSet.add(curClass))
 				continue;
 
@@ -2420,7 +2420,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 				continue;
 
 			boolean killTaint = false;
-			List<AccessPathPropagator> workList = new ArrayList<AccessPathPropagator>();
+			ArrayDeque<AccessPathPropagator> workList = new ArrayDeque<>();
 			for (Taint taint : taintsFromAP) {
 				boolean preventPropagation = false;
 				if (flowsInCallee.hasClears()) {
@@ -2546,7 +2546,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 			if (flowsInCallee == null || flowsInCallee.isEmpty())
 				continue;
 
-			List<AccessPathPropagator> workList = new ArrayList<AccessPathPropagator>();
+			ArrayDeque<AccessPathPropagator> workList = new ArrayDeque<>();
 			for (Taint taint : taintsFromAP) {
 				if (!killIncomingTaint.value && flowsInCallee.hasClears()) {
 					for (MethodClear clear : flowsInCallee.getAllClears()) {

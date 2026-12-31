@@ -238,11 +238,22 @@ public class InfoflowManager {
 	 * data flow analysis
 	 */
 	public void cleanup() {
+		cleanup(true);
+	}
+
+	/**
+	 * Releases all resources that are no longer required after the main step of the
+	 * data flow analysis.
+	 * @param cleanupTaintWrapper True to also release the taint wrapper's caches,
+	 *                            false to keep them available for path
+	 *                            reconstruction
+	 */
+	public void cleanup(boolean cleanupTaintWrapper) {
 		mainSolver = null;
 		aliasSolver = null;
 		aliasing = null;
 		methodSubSignatureCache.clear();
-		if (taintWrapper != null)
+		if (cleanupTaintWrapper && taintWrapper != null)
 			taintWrapper.cleanup();
 		if (globalTaintManager != null)
 			globalTaintManager.cleanup();

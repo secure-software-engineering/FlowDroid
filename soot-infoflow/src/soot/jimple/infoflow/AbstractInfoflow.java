@@ -1356,7 +1356,7 @@ public abstract class AbstractInfoflow implements IInfoflow {
 						memoryWatcher.removeSolver((IMemoryBoundedSolver) additionalAliasSolver);
 						additionalAliasSolver = null;
 					}
-					manager.additionalManager.cleanup();
+					manager.additionalManager.cleanup(false);
 					manager.additionalManager = null;
 				} else {
 					if (reverseAliasingStrategy != null) {
@@ -1377,10 +1377,11 @@ public abstract class AbstractInfoflow implements IInfoflow {
 				iCfg.purge();
 
 				// Clean up the manager. Make sure to free objects, even if
-				// the manager is still held by other objects
+				// the manager is still held by other objects. Keep the
+				// taint wrapper caches for path reconstruction, because
+				// reverse summary queries may still need them.
 				if (manager != null)
-					manager.cleanup();
-				manager = null;
+					manager.cleanup(false);
 				if (memoryManager != null)
 					memoryManager.cleanup();
 

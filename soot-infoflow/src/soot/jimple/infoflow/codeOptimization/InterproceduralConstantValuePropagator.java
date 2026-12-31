@@ -1,5 +1,6 @@
 package soot.jimple.infoflow.codeOptimization;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -112,7 +113,7 @@ public class InterproceduralConstantValuePropagator extends SceneTransformer {
 	protected SootClass exceptionClass = null;
 	protected final Map<SootClass, SootMethod> exceptionThrowers = new HashMap<>();
 
-	private final List<SootMethod> propagationWorklist = new ArrayList<>();
+	private final ArrayDeque<SootMethod> propagationWorklist = new ArrayDeque<>();
 	private final Set<Pair<SootMethod, Integer>> propagatedParameters = new HashSet<>();
 
 	/**
@@ -214,7 +215,7 @@ public class InterproceduralConstantValuePropagator extends SceneTransformer {
 		}
 
 		while (!propagationWorklist.isEmpty()) {
-			SootMethod sm = propagationWorklist.remove(0);
+			SootMethod sm = propagationWorklist.removeFirst();
 
 			// Propagate constants from caller into callee
 			if (sm.getParameterCount() > 0)

@@ -1,8 +1,7 @@
 package soot.jimple.infoflow.solver.gcSolver;
 
-import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 import soot.SootMethod;
@@ -30,11 +29,11 @@ public abstract class AbstractReferenceProvider<A, N> implements IGCReferencePro
 	 */
 	protected Set<SootMethod> getTransitiveCallees(SootMethod method) {
 		Set<SootMethod> callees = new HashSet<>();
-		List<SootMethod> workList = new ArrayList<>();
+		ArrayDeque<SootMethod> workList = new ArrayDeque<>();
 		workList.add(method);
 
 		while (!workList.isEmpty()) {
-			SootMethod sm = workList.remove(0);
+			SootMethod sm = workList.removeFirst();
 			if (sm.isConcrete()) {
 				// We can only look for callees if we have a body
 				if (sm.hasActiveBody()) {

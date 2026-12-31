@@ -85,13 +85,21 @@ public class InfoflowCFG implements IInfoflowCFG {
 
 	protected final BiDiInterproceduralCFG<Unit, SootMethod> delegate;
 
-	protected final LoadingCache<Unit, MHGDominatorsFinder<Unit>> unitsToDominatorFinder = IDESolver.DEFAULT_CACHE_BUILDER
-			.build(new CacheLoader<Unit, MHGDominatorsFinder<Unit>>() {
+	protected final LoadingCache<SootMethod, MHGDominatorsFinder<Unit>> methodToDominatorFinder = IDESolver.DEFAULT_CACHE_BUILDER
+			.build(new CacheLoader<SootMethod, MHGDominatorsFinder<Unit>>() {
 				@Override
-				public MHGDominatorsFinder<Unit> load(Unit unit) throws Exception {
-					SootMethod method = getMethodOf(unit);
+				public MHGDominatorsFinder<Unit> load(SootMethod method) throws Exception {
 					DirectedGraph<Unit> graph = delegate.getOrCreateUnitGraph(method);
 					return new MHGDominatorsFinder<>(graph);
+				}
+			});
+
+	protected final LoadingCache<SootMethod, MHGPostDominatorsFinder<Unit>> methodToPostdominatorFinder = IDESolver.DEFAULT_CACHE_BUILDER
+			.build(new CacheLoader<SootMethod, MHGPostDominatorsFinder<Unit>>() {
+				@Override
+				public MHGPostDominatorsFinder<Unit> load(SootMethod method) throws Exception {
+					DirectedGraph<Unit> graph = delegate.getOrCreateUnitGraph(method);
+					return new MHGPostDominatorsFinder<>(graph);
 				}
 			});
 
@@ -100,10 +108,7 @@ public class InfoflowCFG implements IInfoflowCFG {
 				@Override
 				public UnitContainer load(Unit unit) throws Exception {
 					SootMethod method = getMethodOf(unit);
-					DirectedGraph<Unit> graph = delegate.getOrCreateUnitGraph(method);
-
-					MHGDominatorsFinder<Unit> dominatorFinder = new MHGDominatorsFinder<Unit>(graph);
-					Unit dom = dominatorFinder.getImmediateDominator(unit);
+					Unit dom = methodToDominatorFinder.getUnchecked(method).getImmediateDominator(unit);
 					if (dom == null)
 						return new UnitContainer(method);
 					else
@@ -116,10 +121,7 @@ public class InfoflowCFG implements IInfoflowCFG {
 				@Override
 				public UnitContainer load(Unit unit) throws Exception {
 					SootMethod method = getMethodOf(unit);
-					DirectedGraph<Unit> graph = delegate.getOrCreateUnitGraph(method);
-
-					MHGPostDominatorsFinder<Unit> postdominatorFinder = new MHGPostDominatorsFinder<Unit>(graph);
-					Unit postdom = postdominatorFinder.getImmediateDominator(unit);
+					Unit postdom = methodToPostdominatorFinder.getUnchecked(method).getImmediateDominator(unit);
 					if (postdom == null)
 						return new UnitContainer(method);
 					else
@@ -191,7 +193,7 @@ public class InfoflowCFG implements IInfoflowCFG {
 
 	@Override
 	public List<Unit> getAllDominators(Unit u) {
-		return unitsToDominatorFinder.getUnchecked(u).getDominators(u);
+		return methodToDominatorFinder.getUnchecked(getMethodOf(u)).getDominators(u);
 	}
 
 	// delegate methods follow
@@ -677,8 +679,11 @@ public class InfoflowCFG implements IInfoflowCFG {
 		unitsToDominator.invalidateAll();
 		unitsToDominator.cleanUp();
 
-		unitsToDominatorFinder.invalidateAll();
-		unitsToDominatorFinder.cleanUp();
+		methodToDominatorFinder.invalidateAll();
+		methodToDominatorFinder.cleanUp();
+
+		methodToPostdominatorFinder.invalidateAll();
+		methodToPostdominatorFinder.cleanUp();
 	}
 
 }

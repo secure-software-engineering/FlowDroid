@@ -1,5 +1,6 @@
 package soot.jimple.infoflow.solver.cfg;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -85,11 +86,11 @@ public class BackwardsInfoflowCFG extends InfoflowCFG {
 			return null;
 
 		DirectedGraph<Unit> graph = getOrCreateUnitGraph(sm);
-		List<Unit> worklist = new ArrayList<>(sameLevelPredecessors(graph, unit));
+		ArrayDeque<Unit> worklist = new ArrayDeque<>(sameLevelPredecessors(graph, unit));
 		Set<Unit> doneSet = new HashSet<>();
 		List<Unit> conditionals = new ArrayList<>();
-		while (worklist.size() > 0) {
-			Unit item = worklist.remove(0);
+		while (!worklist.isEmpty()) {
+			Unit item = worklist.removeFirst();
 			doneSet.add(item);
 			if (item instanceof IfStmt || item instanceof SwitchStmt) {
 				conditionals.add(item);
@@ -124,12 +125,12 @@ public class BackwardsInfoflowCFG extends InfoflowCFG {
 			return;
 
 		DirectedGraph<Unit> graph = getOrCreateUnitGraph(sm);
-		List<Unit> worklist = new ArrayList<>(sameLevelPredecessors(graph, unit));
+		ArrayDeque<Unit> worklist = new ArrayDeque<>(sameLevelPredecessors(graph, unit));
 		worklist.removeIf(doneSet::contains);
 		doneSet.addAll(worklist);
 		// firstRun prevents taking the queried statement as a call site
-		while (worklist.size() > 0) {
-			Unit item = worklist.remove(0);
+		while (!worklist.isEmpty()) {
+			Unit item = worklist.removeFirst();
 
 			if (item instanceof IfStmt || item instanceof SwitchStmt)
 				conditionals.add(item);
