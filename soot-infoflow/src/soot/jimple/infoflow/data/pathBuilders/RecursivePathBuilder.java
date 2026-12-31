@@ -6,7 +6,7 @@ import java.util.IdentityHashMap;
 import java.util.Set;
 
 import heros.solver.CountingThreadPoolExecutor;
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.jimple.Stmt;
 import soot.jimple.infoflow.InfoflowManager;
 import soot.jimple.infoflow.data.Abstraction;
@@ -56,7 +56,7 @@ public class RecursivePathBuilder extends AbstractAbstractionPathBuilder {
 
 		Pair<Stmt, Set<Abstraction>> stackTop = callStack.isEmpty() ? null : callStack.peek();
 		if (stackTop != null) {
-			Set<Abstraction> callAbs = stackTop.getO2();
+			Set<Abstraction> callAbs = stackTop.getRight();
 			if (!callAbs.add(curAbs))
 				return Collections.emptySet();
 		}
@@ -79,7 +79,7 @@ public class RecursivePathBuilder extends AbstractAbstractionPathBuilder {
 			if (curAbs.getCorrespondingCallSite() != null/*
 															 * && curAbs. isAbstractionActive()
 															 */)
-				newCallStack.push(new Pair<Stmt, Set<Abstraction>>(curAbs.getCorrespondingCallSite(),
+				newCallStack.push(Pair.of(curAbs.getCorrespondingCallSite(),
 						Collections.newSetFromMap(new IdentityHashMap<Abstraction, Boolean>())));
 
 			boolean isMethodEnter = curAbs.getCurrentStmt() != null && curAbs.getCurrentStmt().containsInvokeExpr();
@@ -95,8 +95,8 @@ public class RecursivePathBuilder extends AbstractAbstractionPathBuilder {
 			if (isMethodEnter)
 				if (!newCallStack.isEmpty()) {
 					Pair<Stmt, Set<Abstraction>> newStackTop = newCallStack.isEmpty() ? null : newCallStack.peek();
-					if (newStackTop != null && newStackTop.getO1() != null) {
-						if (curAbs.getCurrentStmt() != newStackTop.getO1())
+					if (newStackTop != null && newStackTop.getLeft() != null) {
+						if (curAbs.getCurrentStmt() != newStackTop.getLeft())
 							scanPreds = false;
 						newCallStack.pop();
 					}
@@ -153,7 +153,7 @@ public class RecursivePathBuilder extends AbstractAbstractionPathBuilder {
 				@Override
 				public void run() {
 					CopyOnWriteFastStack<Pair<Stmt, Set<Abstraction>>> initialStack = new CopyOnWriteFastStack<>();
-					initialStack.push(new Pair<Stmt, Set<Abstraction>>(null,
+					initialStack.push(Pair.of(null,
 							Collections.newSetFromMap(new IdentityHashMap<Abstraction, Boolean>())));
 					for (SourceContextAndPath context : getPaths(lastTaskId++, abs.getAbstraction(), initialStack)) {
 						results.addResult(abs.getSinkDefinitions(), abs.getAbstraction().getAccessPath(),

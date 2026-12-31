@@ -10,7 +10,7 @@
  ******************************************************************************/
 package soot.jimple.infoflow.collect;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.MutablePair;
 
 /**
  * Pair class that uses object identities for equals() and hashCode() 
@@ -20,7 +20,7 @@ import heros.solver.Pair;
  * @param <K> Type of the first element in the pair
  * @param <V> Type of the second element in the pair
  */
-public class IdentityPair<K, V> extends Pair<K, V> {
+public class IdentityPair<K, V> extends MutablePair<K, V> {
 	
 	protected int o1Hash;
 	protected int o2Hash;
@@ -37,7 +37,7 @@ public class IdentityPair<K, V> extends Pair<K, V> {
 			return false;
 		@SuppressWarnings("rawtypes")
 		IdentityPair pair = (IdentityPair) other;
-		return (this.o1 == pair.o1 && this.o2 == pair.o2);
+		return (this.left == pair.left && this.right == pair.right);
 	}
 	
 	@Override
@@ -46,15 +46,22 @@ public class IdentityPair<K, V> extends Pair<K, V> {
 	}
 
 	@Override
-	public void setO1(K o1) {
-		super.setO1(o1);
+	public void setLeft(K o1) {
+		super.setLeft(o1);
 		o1Hash = System.identityHashCode(o1);
 	}
 
 	@Override
-	public void setO2(V o2) {
-		super.setO2(o2);
+	public void setRight(V o2) {
+		super.setRight(o2);
 		o2Hash = System.identityHashCode(o2);
+	}
+
+	@Override
+	public V setValue(V value) {
+		V oldValue = this.right;
+		setRight(value);
+		return oldValue;
 	}
 
 }

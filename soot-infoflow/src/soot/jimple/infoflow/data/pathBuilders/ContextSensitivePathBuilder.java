@@ -7,7 +7,7 @@ import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.jimple.Stmt;
 import soot.jimple.infoflow.InfoflowConfiguration;
 import soot.jimple.infoflow.InfoflowManager;
@@ -152,13 +152,13 @@ public class ContextSensitivePathBuilder extends ConcurrentAbstractionPathBuilde
 				// and the new SCAP without the item we popped off.
 				Pair<SourceContextAndPath, Stmt> pathAndItem = extendedScap.popTopCallStackItem();
 				if (pathAndItem != null) {
-					Stmt topCallStackItem = pathAndItem.getO2();
+					Stmt topCallStackItem = pathAndItem.getRight();
 					// Make sure that we don't follow an unrealizable path
 					if (topCallStackItem != pred.getCurrentStmt())
 						return PathProcessingResult.INFEASIBLE_OR_MAX_PATHS_REACHED;
 
 					// We have returned from a function
-					extendedScap = pathAndItem.getO1();
+					extendedScap = pathAndItem.getLeft();
 				}
 			}
 
@@ -235,7 +235,7 @@ public class ContextSensitivePathBuilder extends ConcurrentAbstractionPathBuilde
 		if (resultAvailableHandlers != null)
 			for (OnPathBuilderResultAvailable handler : resultAvailableHandlers)
 				for (Pair<ResultSourceInfo, ResultSinkInfo> newResult : newResults)
-					handler.onResultAvailable(newResult.getO1(), newResult.getO2());
+					handler.onResultAvailable(newResult.getLeft(), newResult.getRight());
 
 		return true;
 	}

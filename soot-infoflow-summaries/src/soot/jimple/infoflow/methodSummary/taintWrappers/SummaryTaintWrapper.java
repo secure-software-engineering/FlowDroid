@@ -20,7 +20,7 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import heros.solver.PathEdge;
 import soot.ArrayType;
 import soot.FastHierarchy;
@@ -1282,7 +1282,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		}
 
 		// Register the new context so that we can get the taints back
-		Pair<Abstraction, SootMethod> key = new Pair<>(abs, implementor);
+		Pair<Abstraction, SootMethod> key = Pair.of(abs, implementor);
 		boolean newContext = registerUserCodeTaint(key, propagator);
 
 		// if we don't have a summary, we need to inject the taints into the solver
@@ -2364,7 +2364,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 	 *         context. If no such propagators exist, null is returned.
 	 */
 	Set<AccessPathPropagator> getUserCodeTaints(Abstraction abs, SootMethod callee) {
-		return this.userCodeTaints.get(new Pair<>(abs, callee));
+		return this.userCodeTaints.get(Pair.of(abs, callee));
 	}
 
 	@Override

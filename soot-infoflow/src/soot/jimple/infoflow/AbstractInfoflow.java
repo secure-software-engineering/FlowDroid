@@ -20,7 +20,7 @@ import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.ArrayType;
 import soot.Body;
 import soot.BooleanType;

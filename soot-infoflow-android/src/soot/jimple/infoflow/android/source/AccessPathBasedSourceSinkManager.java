@@ -6,7 +6,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.SootMethod;
 import soot.Unit;
 import soot.Value;
@@ -192,7 +192,7 @@ public class AccessPathBasedSourceSinkManager extends AndroidSourceSinkManager {
 
 			apDef = apDef.filter(apTuples);
 			for (AccessPath ap : aps) {
-				matchingDefs.add(new Pair<>(ap, apDef));
+				matchingDefs.add(Pair.of(ap, apDef));
 			}
 		}
 		matchingDefs.addAll(super.createSourceInfoPairs(sCallSite, manager, delegateToSuper));
@@ -375,7 +375,7 @@ public class AccessPathBasedSourceSinkManager extends AndroidSourceSinkManager {
 					}
 					methodDef = methodDef.filter(apts);
 					for (AccessPath ap : aps)
-						matchingDefs.add(new Pair<>(ap, methodDef));
+						matchingDefs.add(Pair.of(ap, methodDef));
 				}
 				// Check whether the base object matches our definition
 				else if (sCallSite.getInvokeExpr() instanceof InstanceInvokeExpr
@@ -384,7 +384,7 @@ public class AccessPathBasedSourceSinkManager extends AndroidSourceSinkManager {
 						if (apt.getSourceSinkType().isSink()) {
 							AccessPath ap = apt.toAccessPath(((InstanceInvokeExpr) sCallSite.getInvokeExpr()).getBase(),
 									manager, true);
-							matchingDefs.add(new Pair<>(ap, def));
+							matchingDefs.add(Pair.of(ap, def));
 							break;
 						}
 					}
@@ -411,7 +411,7 @@ public class AccessPathBasedSourceSinkManager extends AndroidSourceSinkManager {
 					}
 					methodDef = methodDef.filter(apts);
 					for (AccessPath ap : aps)
-						matchingDefs.add(new Pair<>(ap, methodDef));
+						matchingDefs.add(Pair.of(ap, methodDef));
 				}
 			} else if (def instanceof FieldSourceSinkDefinition) {
 				FieldSourceSinkDefinition fieldDef = (FieldSourceSinkDefinition) def;
@@ -426,7 +426,7 @@ public class AccessPathBasedSourceSinkManager extends AndroidSourceSinkManager {
 						}
 					fieldDef = fieldDef.filter(apts);
 					for (AccessPath ap : aps)
-						matchingDefs.add(new Pair<>(ap, fieldDef));
+						matchingDefs.add(Pair.of(ap, fieldDef));
 				}
 			} else if (def instanceof StatementSourceSinkDefinition) {
 				StatementSourceSinkDefinition ssdef = (StatementSourceSinkDefinition) def;
@@ -439,7 +439,7 @@ public class AccessPathBasedSourceSinkManager extends AndroidSourceSinkManager {
 					}
 					ssdef = ssdef.filter(apsTuple);
 					for (AccessPath ap : aps)
-						matchingDefs.add(new Pair<>(ap, ssdef));
+						matchingDefs.add(Pair.of(ap, ssdef));
 				}
 			}
 		}

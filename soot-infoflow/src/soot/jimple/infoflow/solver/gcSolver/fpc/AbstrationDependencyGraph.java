@@ -1,6 +1,6 @@
 package soot.jimple.infoflow.solver.gcSolver.fpc;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.SootMethod;
 import soot.jimple.infoflow.collect.ConcurrentHashSet;
 

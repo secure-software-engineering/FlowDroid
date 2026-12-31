@@ -1,7 +1,7 @@
 package soot.jimple.infoflow.solver;
 
 import heros.SynchronizedBy;
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.SootMethod;
 import soot.Unit;
 import soot.jimple.infoflow.data.Abstraction;
@@ -33,7 +33,7 @@ public class DefaultSolverPeerGroup implements ISolverPeerGroup {
 
 	@Override
 	public Set<IncomingRecord<Unit, Abstraction>> incoming(Abstraction d1, SootMethod m) {
-		return incoming.get(new Pair<>(m, d1));
+		return incoming.get(Pair.of(m, d1));
 	}
 
 	@Override
@@ -45,7 +45,7 @@ public class DefaultSolverPeerGroup implements ISolverPeerGroup {
 	@Override
 	public boolean addIncoming(SootMethod m, Abstraction d3, Unit n, Abstraction d1, Abstraction d2) {
 		IncomingRecord<Unit, Abstraction> newRecord = new IncomingRecord<>(n, d1, d2, d3);
-		IncomingRecord<Unit, Abstraction> rec = incoming.putIfAbsent(new Pair<>(m, d3), newRecord);
+		IncomingRecord<Unit, Abstraction> rec = incoming.putIfAbsent(Pair.of(m, d3), newRecord);
 
 		if (rec == null)
 			for (IInfoflowSolver solver : solvers)

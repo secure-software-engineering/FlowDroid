@@ -1,6 +1,6 @@
 package soot.jimple.infoflow.solver.gcSolver.fpc;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import heros.solver.PathEdge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -151,6 +151,6 @@ public abstract class FineGrainedReferenceCountingGarbageCollector<N, D>
 	@Override
 	protected Pair<SootMethod, D> genAbstraction(PathEdge<N, D> edge) {
 		SootMethod method = icfg.getMethodOf(edge.getTarget());
-		return new Pair<>(method, edge.factAtSource());
+		return Pair.of(method, edge.factAtSource());
 	}
 }

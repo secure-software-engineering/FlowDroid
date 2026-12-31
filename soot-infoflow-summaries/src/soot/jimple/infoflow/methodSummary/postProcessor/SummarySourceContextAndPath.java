@@ -10,7 +10,7 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.Local;
 import soot.PrimType;
 import soot.SootField;
@@ -120,7 +120,7 @@ class SummarySourceContextAndPath extends SourceContextAndPath {
 			if (abs.getCorrespondingCallSite() != abs.getCurrentStmt()) {
 				Pair<SourceContextAndPath, Stmt> pathAndItem = scap.popTopCallStackItem();
 				if (pathAndItem != null) {
-					Stmt topCallStackItem = pathAndItem.getO2();
+					Stmt topCallStackItem = pathAndItem.getRight();
 					// Make sure that we don't follow an unrealizable path
 					if (topCallStackItem != abs.getCurrentStmt())
 						return null;

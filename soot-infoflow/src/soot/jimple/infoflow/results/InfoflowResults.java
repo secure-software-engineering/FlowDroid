@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.jimple.InvokeExpr;
 import soot.jimple.Stmt;
 import soot.jimple.infoflow.InfoflowManager;
@@ -242,7 +242,7 @@ public class InfoflowResults {
 						propagationPath, propagationAccessPath, propagationCallSites, pathAgnosticResults);
 				ResultSinkInfo sinkObj = new ResultSinkInfo(sinkDefinition, sink, sinkStmt);
 				this.addResult(sinkObj, sourceObj);
-				results.add(new Pair<>(sourceObj, sinkObj));
+				results.add(Pair.of(sourceObj, sinkObj));
 			}
 		}
 		return results;

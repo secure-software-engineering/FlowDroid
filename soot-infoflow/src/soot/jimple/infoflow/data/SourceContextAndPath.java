@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.Stack;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.jimple.Stmt;
 import soot.jimple.infoflow.InfoflowConfiguration;
 import soot.jimple.infoflow.InfoflowConfiguration.PathConfiguration;
@@ -251,7 +251,7 @@ public class SourceContextAndPath extends SourceContext implements Cloneable {
 		Stmt lastStmt = scap.callStack.removeLast();
 		if (scap.callStack.isEmpty())
 			scap.callStack = null;
-		return new Pair<>(scap, lastStmt);
+		return Pair.of(scap, lastStmt);
 	}
 
 	/**

@@ -35,7 +35,7 @@ import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.AnySubType;
 import soot.Body;
 import soot.FastHierarchy;
@@ -714,12 +714,12 @@ public abstract class AbstractCallbackAnalyzer {
 
 		List<Pair<Local, Stmt>> toSearch = new ArrayList<>();
 		Set<Pair<Local, Stmt>> doneSet = new HashSet<>();
-		toSearch.add(new Pair<>(l, s));
+		toSearch.add(Pair.of(l, s));
 
 		while (!toSearch.isEmpty()) {
 			Pair<Local, Stmt> pair = toSearch.remove(0);
 			if (doneSet.add(pair)) {
-				List<Unit> defs = lds.getDefsOfAt(pair.getO1(), pair.getO2());
+				List<Unit> defs = lds.getDefsOfAt(pair.getLeft(), pair.getRight());
 				for (Unit def : defs) {
 					if (def instanceof AssignStmt) {
 						AssignStmt assignStmt = (AssignStmt) def;
@@ -728,7 +728,7 @@ public abstract class AbstractCallbackAnalyzer {
 							ArrayRef arrayRef = (ArrayRef) rop;
 
 							// Look for all assignments to the array
-							toSearch.add(new Pair<>((Local) arrayRef.getBase(), assignStmt));
+							toSearch.add(Pair.of((Local) arrayRef.getBase(), assignStmt));
 						} else if (rop instanceof FieldRef) {
 							FieldRef fieldRef = (FieldRef) rop;
 							try {

@@ -21,7 +21,7 @@ import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 
 import heros.solver.IDESolver;
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.FastHierarchy;
 import soot.Hierarchy;
 import soot.Scene;
@@ -478,7 +478,7 @@ public abstract class BaseSourceSinkManager
 					DefinitionStmt defStmt = (DefinitionStmt) sCallSite;
 					AccessPath ap = manager.getAccessPathFactory().createAccessPath(defStmt.getLeftOp(), null, null,
 							true, false, true, ArrayTaintType.ContentsAndLength, false);
-					sourcePairs.add(new Pair<>(ap, def));
+					sourcePairs.add(Pair.of(ap, def));
 				}
 				continue;
 			}
@@ -493,11 +493,11 @@ public abstract class BaseSourceSinkManager
 				// no immutable aliases, we overwrite the return values as a whole
 				AccessPath ap = manager.getAccessPathFactory().createAccessPath(defStmt.getLeftOp(), null, null, true,
 						false, true, ArrayTaintType.ContentsAndLength, false);
-				sourcePairs.add(new Pair<>(ap, def));
+				sourcePairs.add(Pair.of(ap, def));
 			} else if (iexpr instanceof InstanceInvokeExpr && returnType == VoidType.v()) {
 				InstanceInvokeExpr iinv = (InstanceInvokeExpr) sCallSite.getInvokeExpr();
 				AccessPath ap = manager.getAccessPathFactory().createAccessPath(iinv.getBase(), true);
-				sourcePairs.add(new Pair<>(ap, def));
+				sourcePairs.add(Pair.of(ap, def));
 			}
 		}
 		return sourcePairs;
@@ -537,7 +537,7 @@ public abstract class BaseSourceSinkManager
 			}
 
 			for (AccessPath ap : aps)
-				pairs.add(new Pair<>(ap, def));
+				pairs.add(Pair.of(ap, def));
 
 			if (pairs.isEmpty() && manager.getConfig()
 					.getImplicitFlowMode() != InfoflowConfiguration.ImplicitFlowMode.NoImplicitFlows) {
@@ -546,7 +546,7 @@ public abstract class BaseSourceSinkManager
 				// if implicit flows are enabled. Think of a method with only constant arguments
 				// but
 				// is influenced by a tainted condition.
-				pairs.add(new Pair<>(AccessPath.getEmptyAccessPath(), def));
+				pairs.add(Pair.of(AccessPath.getEmptyAccessPath(), def));
 			}
 		}
 
