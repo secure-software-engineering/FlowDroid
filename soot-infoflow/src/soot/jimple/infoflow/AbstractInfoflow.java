@@ -1632,23 +1632,17 @@ public abstract class AbstractInfoflow implements IInfoflow {
 		// termination, a worker may still be draining local tasks that
 		// keep the abstraction graph reachable, so wait until the
 		// executor has no workers left before releasing solver state.
-		int terminateTries = 0;
 		boolean terminateErrorLogged = false;
-		while (executor.getActiveCount() != 0 || executor.getPoolSize() != 0) {
-			if (terminateTries < 10) {
-				terminateTries++;
-			} else if (!terminateErrorLogged) {
-				logger.error("Executor did not terminate gracefully");
-				terminateErrorLogged = true;
+		try {
+			while (!executor.awaitTermination(terminateErrorLogged ? 1 : 5, TimeUnit.SECONDS)) {
+				if (!terminateErrorLogged) {
+					logger.error("Executor did not terminate gracefully");
+					terminateErrorLogged = true;
+				}
 			}
-			try {
-				Thread.sleep(terminateTries <= 10 ? 500 : 100);
-			} catch (InterruptedException e) {
-				logger.error("Could not wait for executor termination", e);
-			}
+		} catch (InterruptedException e) {
+			logger.error("Could not wait for executor termination", e);
 		}
-		if (!terminateErrorLogged && (executor.getActiveCount() != 0 || !executor.isTerminated()))
-			logger.error("Executor did not terminate gracefully");
 		if (executor.getException() != null) {
 			throw new RuntimeException("An exception has occurred in an executor", executor.getException());
 		}
