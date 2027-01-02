@@ -4,13 +4,14 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.ConcurrentModificationException;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.Local;
 import soot.PrimType;
 import soot.SootField;
@@ -38,6 +39,7 @@ import soot.jimple.infoflow.taintWrappers.IReversibleTaintWrapper;
 import soot.jimple.infoflow.taintWrappers.ITaintPropagationWrapper;
 import soot.jimple.infoflow.util.BaseSelector;
 import soot.jimple.infoflow.util.extensiblelist.ExtensibleList;
+import soot.util.CopyOnWriteFastStack;
 
 /**
  * Path tracking item adapted for reconstructing source access paths
@@ -72,7 +74,7 @@ class SummarySourceContextAndPath extends SourceContextAndPath {
 		this.manager = manager;
 		this.isAlias = isAlias;
 		this.curAP = curAP;
-		this.callees = new ArrayList<SootMethod>(callees);
+		this.callees = new LinkedList<SootMethod>(callees);
 		this.depth = depth;
 		this.context = context;
 	}
@@ -92,10 +94,10 @@ class SummarySourceContextAndPath extends SourceContextAndPath {
 		// Extend the call stack
 		if (abs.getCorrespondingCallSite() != null && abs.getCorrespondingCallSite() != abs.getCurrentStmt()) {
 			if (scap.callStack == null)
-				scap.callStack = new ExtensibleList<Stmt>();
-			else if (!scap.callStack.isEmpty() && scap.callStack.getFirstSlow() == abs.getCorrespondingCallSite())
+				scap.callStack = new CopyOnWriteFastStack<>();
+			else if (!scap.callStack.isEmpty() && scap.callStack.getFirst() == abs.getCorrespondingCallSite())
 				return null;
-			scap.callStack = scap.callStack.add(abs.getCorrespondingCallSite());
+			scap.callStack.push(abs.getCorrespondingCallSite());
 		}
 
 		// Compute the next access path
@@ -119,7 +121,7 @@ class SummarySourceContextAndPath extends SourceContextAndPath {
 			if (abs.getCorrespondingCallSite() != abs.getCurrentStmt()) {
 				Pair<SourceContextAndPath, Stmt> pathAndItem = scap.popTopCallStackItem();
 				if (pathAndItem != null) {
-					Stmt topCallStackItem = pathAndItem.getO2();
+					Stmt topCallStackItem = pathAndItem.getRight();
 					// Make sure that we don't follow an unrealizable path
 					if (topCallStackItem != abs.getCurrentStmt())
 						return null;
@@ -569,9 +571,9 @@ class SummarySourceContextAndPath extends SourceContextAndPath {
 	@Override
 	public synchronized SummarySourceContextAndPath clone() {
 		final SummarySourceContextAndPath scap = new SummarySourceContextAndPath(manager, getAccessPath(), getStmt(),
-				curAP, isAlias, depth, new ArrayList<>(callees), getUserData(), context);
+				curAP, isAlias, depth, new LinkedList<>(callees), getUserData(), context);
 		if (callStack != null)
-			scap.callStack = new ExtensibleList<Stmt>(callStack);
+			scap.callStack = new CopyOnWriteFastStack<>(callStack);
 		if (path != null)
 			scap.path = new ExtensibleList<Abstraction>(path);
 		return scap;

@@ -27,7 +27,7 @@ import org.junit.BeforeClass;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.Body;
 import soot.Local;
 import soot.Scene;
@@ -183,8 +183,8 @@ public abstract class JUnitTests extends AbstractJUnitTests {
 		MultiMap<ResultSinkInfo, ResultSourceInfo> res = map.getResults();
 		if (res != null) {
 			for (Pair<ResultSinkInfo, ResultSourceInfo> pair : res) {
-				ResultSinkInfo sink = pair.getO1();
-				ResultSourceInfo source = pair.getO2();
+				ResultSinkInfo sink = pair.getLeft();
+				ResultSourceInfo source = pair.getRight();
 				checkAccessPathForSplitLocals(sink.getAccessPath());
 				checkAccessPathForSplitLocals(source.getAccessPath());
 				AccessPath[] app = source.getPathAccessPaths();

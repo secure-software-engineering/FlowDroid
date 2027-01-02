@@ -26,4 +26,13 @@ public class GCSolverPeerGroup<A> extends DefaultSolverPeerGroup {
 		return gcPeerGroup;
 	}
 
+	@Override
+	public void cleanup() {
+		super.cleanup();
+		if (gcPeerGroup != null) {
+			gcPeerGroup.cleanup();
+			gcPeerGroup = null;
+		}
+	}
+
 }

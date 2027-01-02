@@ -126,4 +126,12 @@ public interface ITaintPropagationWrapper {
 	 */
 	public int getWrapperMisses();
 
+	/**
+	 * Releases cached analysis state held by this taint wrapper. The wrapper must
+	 * remain usable for later queries (e.g., inverse taint queries during path
+	 * reconstruction). Implementations must be idempotent.
+	 */
+	default void cleanup() {
+	}
+
 }

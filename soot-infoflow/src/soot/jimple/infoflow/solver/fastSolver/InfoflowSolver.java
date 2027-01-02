@@ -131,6 +131,8 @@ public class InfoflowSolver extends IFDSSolver<Unit, Abstraction, IInfoflowCFG> 
 		this.endSummary.clear();
 		if (this.ffCache != null)
 			this.ffCache.invalidate();
+		this.peerGroup = null;
+		this.memoryManager = null;
 	}
 
 	@Override

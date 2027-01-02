@@ -15,7 +15,7 @@ public abstract class AbstractGarbageCollector<N, D, A> implements IGarbageColle
 
 	protected final BiDiInterproceduralCFG<N, SootMethod> icfg;
 	protected final IGCReferenceProvider<A> referenceProvider;
-	protected final ConcurrentHashMultiMap<A, PathEdge<N, D>> jumpFunctions;
+	protected ConcurrentHashMultiMap<A, PathEdge<N, D>> jumpFunctions;
 
 	public AbstractGarbageCollector(BiDiInterproceduralCFG<N, SootMethod> icfg,
 			ConcurrentHashMultiMap<A, PathEdge<N, D>> jumpFunctions,
@@ -50,6 +50,13 @@ public abstract class AbstractGarbageCollector<N, D, A> implements IGarbageColle
 
 	protected long getRemainingPathEdgeCount() {
 		return jumpFunctions.values().size();
+	}
+
+	@Override
+	public void cleanup() {
+		jumpFunctions = new ConcurrentHashMultiMap<>();
+		if (referenceProvider != null)
+			referenceProvider.cleanup();
 	}
 
 }

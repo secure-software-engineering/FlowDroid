@@ -14,6 +14,9 @@ import soot.Type;
  */
 public class AccessPathFragment {
 
+	private int cachedHashCode = 0;
+	private int cachedHashCodeWithoutContext = 0;
+
 	private final SootField field;
 	private final Type fieldType;
 	private final ContainerContext[] context;
@@ -127,13 +130,26 @@ public class AccessPathFragment {
 
 	@Override
 	public int hashCode() {
-		int result = Objects.hash(field, fieldType);
+		int result = cachedHashCode;
+		if (result != 0)
+			return result;
+		result = 1;
+		result = 31 * result + (field == null ? 0 : field.hashCode());
+		result = 31 * result + (fieldType == null ? 0 : fieldType.hashCode());
 		result = 31 * result + Arrays.hashCode(context);
+		cachedHashCode = result;
 		return result;
 	}
 
 	public int hashCodeWithoutContext() {
-		return Objects.hash(field, fieldType);
+		int result = cachedHashCodeWithoutContext;
+		if (result != 0)
+			return result;
+		result = 1;
+		result = 31 * result + (field == null ? 0 : field.hashCode());
+		result = 31 * result + (fieldType == null ? 0 : fieldType.hashCode());
+		cachedHashCodeWithoutContext = result;
+		return result;
 	}
 
 	@Override

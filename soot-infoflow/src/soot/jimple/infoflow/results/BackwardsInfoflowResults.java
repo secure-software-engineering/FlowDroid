@@ -12,7 +12,7 @@ package soot.jimple.infoflow.results;
 
 import java.util.*;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.jimple.Stmt;
 import soot.jimple.infoflow.InfoflowManager;
 import soot.jimple.infoflow.data.AccessPath;
@@ -64,7 +64,7 @@ public class BackwardsInfoflowResults extends InfoflowResults {
 						propagationAccessPath, propagationCallSites, pathAgnosticResults);
 
 				this.addResult(sourceObj, sinkObj);
-				resultPairs.add(new Pair<>(sinkObj, sourceObj));
+				resultPairs.add(Pair.of(sinkObj, sourceObj));
 			}
 		}
 		return resultPairs;

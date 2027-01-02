@@ -35,7 +35,7 @@ import heros.FlowFunctions;
 import heros.IFDSTabulationProblem;
 import heros.SynchronizedBy;
 import heros.ZeroedFlowFunctions;
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import heros.solver.PathEdge;
 import soot.SootMethod;
 import soot.Unit;
@@ -154,7 +154,8 @@ public class FlowInsensitiveSolver<N extends Unit, D extends FastSolverLinkedNod
 				? new ZeroedFlowFunctions<Unit, D, SootMethod>(tabulationProblem.flowFunctions(), zeroValue)
 				: tabulationProblem.flowFunctions();
 		if (flowFunctionCacheBuilder != null) {
-			ffCache = new FlowFunctionCache<Unit, D, SootMethod>(flowFunctions, flowFunctionCacheBuilder);
+			ffCache = new soot.jimple.infoflow.solver.fastSolver.FastFlowFunctionCache<Unit, D, SootMethod>(
+					flowFunctions, flowFunctionCacheBuilder);
 			flowFunctions = ffCache;
 		} else {
 			ffCache = null;
@@ -667,24 +668,24 @@ public class FlowInsensitiveSolver<N extends Unit, D extends FastSolverLinkedNod
 	}
 
 	protected Set<EndSummary<N, D>> endSummary(SootMethod m, D d3) {
-		return endSummary.get(new Pair<SootMethod, D>(m, d3));
+		return endSummary.get(Pair.of(m, d3));
 	}
 
 	private boolean addEndSummary(SootMethod m, D d1, Unit eP, D d2) {
 		if (d1 == zeroValue)
 			return true;
 
-		Set<EndSummary<N, D>> summaries = endSummary.computeIfAbsent(new Pair<SootMethod, D>(m, d1),
+		Set<EndSummary<N, D>> summaries = endSummary.computeIfAbsent(Pair.of(m, d1),
 				x -> new ConcurrentHashSet<EndSummary<N, D>>());
 		return summaries.add(new EndSummary<N, D>((N) eP, d2, d1));
 	}
 
 	protected Map<Unit, Map<D, D>> incoming(D d1, SootMethod m) {
-		return incoming.get(new Pair<SootMethod, D>(m, d1));
+		return incoming.get(Pair.of(m, d1));
 	}
 
 	protected boolean addIncoming(SootMethod m, D d3, Unit n, D d1, D d2) {
-		MyConcurrentHashMap<Unit, Map<D, D>> summaries = incoming.putIfAbsentElseGet(new Pair<SootMethod, D>(m, d3),
+		MyConcurrentHashMap<Unit, Map<D, D>> summaries = incoming.putIfAbsentElseGet(Pair.of(m, d3),
 				new MyConcurrentHashMap<Unit, Map<D, D>>());
 		Map<D, D> set = summaries.putIfAbsentElseGet(n, new ConcurrentHashMap<D, D>());
 		return set.put(d1, d2) == null;

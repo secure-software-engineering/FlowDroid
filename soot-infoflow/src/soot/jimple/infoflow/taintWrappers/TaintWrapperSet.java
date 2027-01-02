@@ -136,4 +136,13 @@ public class TaintWrapperSet implements IReversibleTaintWrapper {
 		return resList;
 	}
 
+	@Override
+	public void cleanup() {
+		if (this.wrappers != null) {
+			for (ITaintPropagationWrapper w : this.wrappers)
+				if (w != null)
+					w.cleanup();
+		}
+	}
+
 }

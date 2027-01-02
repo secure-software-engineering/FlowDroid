@@ -71,6 +71,13 @@ import soot.jimple.infoflow.util.ByReferenceBoolean;
 
 public class InfoflowProblem extends AbstractInfoflowProblem {
 
+	private static final class Scratch {
+		final ByReferenceBoolean killSource = new ByReferenceBoolean();
+		final ByReferenceBoolean killAll = new ByReferenceBoolean();
+	}
+
+	private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
+
 	public InfoflowProblem(InfoflowManager manager, Abstraction zeroValue,
 			IPropagationRuleManagerFactory ruleManagerFactory) {
 		super(manager, zeroValue, ruleManagerFactory);
@@ -374,8 +381,11 @@ public class InfoflowProblem extends AbstractInfoflowProblem {
 							newSource = source;
 
 						// Apply the propagation rules
-						ByReferenceBoolean killSource = new ByReferenceBoolean();
-						ByReferenceBoolean killAll = new ByReferenceBoolean();
+						Scratch scratch = SCRATCH.get();
+						ByReferenceBoolean killSource = scratch.killSource;
+						killSource.value = false;
+						ByReferenceBoolean killAll = scratch.killAll;
+						killAll.value = false;
 						Set<Abstraction> res = propagationRules.applyNormalFlowFunction(d1, newSource, stmt,
 								(Stmt) dest, killSource, killAll);
 						if (killAll.value)
@@ -457,7 +467,9 @@ public class InfoflowProblem extends AbstractInfoflowProblem {
 							taintPropagationHandler.notifyFlowIn(stmt, source, manager,
 									FlowFunctionType.CallFlowFunction);
 
-						ByReferenceBoolean killAll = new ByReferenceBoolean();
+						Scratch scratch = SCRATCH.get();
+						ByReferenceBoolean killAll = scratch.killAll;
+						killAll.value = false;
 						Set<Abstraction> res = propagationRules.applyCallFlowFunction(d1, source, stmt, dest, killAll);
 						if (killAll.value)
 							return null;
@@ -534,11 +546,20 @@ public class InfoflowProblem extends AbstractInfoflowProblem {
 						if (taintPropagationHandler != null)
 							taintPropagationHandler.notifyFlowIn(exitStmt, source, manager,
 									FlowFunctionType.ReturnFlowFunction);
-						boolean callerD1sConditional = false;
-						for (Abstraction d1 : callerD1s) {
-							if (d1.getAccessPath().isEmpty()) {
-								callerD1sConditional = true;
-								break;
+						final Abstraction singleCallerD1;
+						if (callerD1s instanceof java.util.List && callerD1s.size() == 1)
+							singleCallerD1 = (Abstraction) ((java.util.List<?>) callerD1s).get(0);
+						else
+							singleCallerD1 = null;
+						boolean callerD1sConditional = singleCallerD1 != null
+								? singleCallerD1.getAccessPath().isEmpty()
+								: false;
+						if (singleCallerD1 == null) {
+							for (Abstraction d1 : callerD1s) {
+								if (d1.getAccessPath().isEmpty()) {
+									callerD1sConditional = true;
+									break;
+								}
 							}
 						}
 
@@ -557,13 +578,13 @@ public class InfoflowProblem extends AbstractInfoflowProblem {
 							if (interproceduralCFG().getMethodOf(newSource.getActivationUnit()) == callee)
 								return null;
 
-						ByReferenceBoolean killAll = new ByReferenceBoolean();
+						Scratch scratch = SCRATCH.get();
+						ByReferenceBoolean killAll = scratch.killAll;
+						killAll.value = false;
 						Set<Abstraction> res = propagationRules.applyReturnFlowFunction(callerD1s, calleeD1, newSource,
 								(Stmt) exitStmt, (Stmt) retSite, (Stmt) callSite, killAll);
 						if (killAll.value)
 							return null;
-						if (res == null)
-							res = new HashSet<>();
 
 						// If we have no caller, we have nowhere to propagate.
 						// This can happen when leaving the main method.
@@ -572,8 +593,11 @@ public class InfoflowProblem extends AbstractInfoflowProblem {
 
 						final AccessPath newSourceAP = newSource.getAccessPath();
 						// Do we need to retain all the taints?
-						if (aliasing.getAliasingStrategy().isLazyAnalysis() && Aliasing.canHaveAliases(newSourceAP))
+						if (aliasing.getAliasingStrategy().isLazyAnalysis() && Aliasing.canHaveAliases(newSourceAP)) {
+							if (res == null)
+								res = new HashSet<>(4);
 							res.add(newSource);
+						}
 
 						// Static fields are handled in a rule
 						if (!newSourceAP.isStaticFieldRef() && !callee.isStaticInitializer()) {
@@ -590,14 +614,21 @@ public class InfoflowProblem extends AbstractInfoflowProblem {
 											leftOp);
 									Abstraction abs = newSource.deriveNewAbstraction(ap, (Stmt) exitStmt);
 									if (abs != null) {
+										if (res == null)
+											res = new HashSet<>(4);
 										res.add(abs);
 
 										// Aliases of implicitly tainted variables must be mapped back into the caller's
 										// context on return when we leave the last implicitly-called method
-										if (aliasing.getAliasingStrategy().requiresAnalysisOnReturn())
-											for (Abstraction d1 : callerD1s)
-												aliasing.computeAliases(d1, iCallStmt, leftOp, res,
+										if (aliasing.getAliasingStrategy().requiresAnalysisOnReturn()) {
+											if (singleCallerD1 != null)
+												aliasing.computeAliases(singleCallerD1, iCallStmt, leftOp, res,
 														interproceduralCFG().getMethodOf(callSite), abs);
+											else
+												for (Abstraction d1 : callerD1s)
+													aliasing.computeAliases(d1, iCallStmt, leftOp, res,
+															interproceduralCFG().getMethodOf(callSite), abs);
+										}
 									}
 								}
 							}
@@ -669,11 +700,17 @@ public class InfoflowProblem extends AbstractInfoflowProblem {
 										Abstraction abs = newSource.deriveNewAbstraction(ap, (Stmt) exitStmt);
 
 										if (abs != null) {
+											if (res == null)
+												res = new HashSet<>(4);
 											res.add(abs);
 											final Aliasing aliasing = manager.getAliasing();
-											for (Abstraction callerD1 : callerD1s)
-												aliasing.computeAliases(callerD1, iCallStmt, originalCallArg, res,
+											if (singleCallerD1 != null)
+												aliasing.computeAliases(singleCallerD1, iCallStmt, originalCallArg, res,
 														interproceduralCFG().getMethodOf(callSite), abs);
+											else
+												for (Abstraction callerD1 : callerD1s)
+													aliasing.computeAliases(callerD1, iCallStmt, originalCallArg, res,
+															interproceduralCFG().getMethodOf(callSite), abs);
 										}
 									}
 								}
@@ -708,42 +745,56 @@ public class InfoflowProblem extends AbstractInfoflowProblem {
 												false);
 										Abstraction abs = newSource.deriveNewAbstraction(ap, (Stmt) exitStmt);
 										if (abs != null) {
+											if (res == null)
+												res = new HashSet<>(4);
 											res.add(abs);
-											if (!abs.equals(calleeD1))
-												for (Abstraction callerD1 : callerD1s)
-													manager.getAliasing().computeAliases(callerD1, iCallStmt,
+											if (!abs.equals(calleeD1)) {
+												if (singleCallerD1 != null)
+													manager.getAliasing().computeAliases(singleCallerD1, iCallStmt,
 															callerBaseLocal, res,
 															interproceduralCFG().getMethodOf(iCallStmt), abs);
+												else
+													for (Abstraction callerD1 : callerD1s)
+														manager.getAliasing().computeAliases(callerD1, iCallStmt,
+																callerBaseLocal, res,
+																interproceduralCFG().getMethodOf(iCallStmt), abs);
+											}
 										}
 									}
 								}
 							}
 						}
-						Iterator<Abstraction> rit = res.iterator();
-						if (rit.hasNext()) {
-							SootMethod methodOfCallsite = interproceduralCFG().getMethodOf(callSite);
+						if (res != null && !res.isEmpty()) {
+							Iterator<Abstraction> rit = res.iterator();
+							if (rit.hasNext()) {
+								SootMethod methodOfCallsite = interproceduralCFG().getMethodOf(callSite);
 
-							while (rit.hasNext()) {
-								final Abstraction abs = rit.next();
+								while (rit.hasNext()) {
+									final Abstraction abs = rit.next();
 
-								// Aliases of implicitly tainted variables must be
-								// mapped back into the caller's context on return
-								// when we leave the last implicitly-called method
-								if ((abs.isImplicit() && !callerD1sConditional)
-										|| aliasing.getAliasingStrategy().requiresAnalysisOnReturn()) {
-									for (Abstraction d1 : callerD1s) {
+									// Aliases of implicitly tainted variables must be
+									// mapped back into the caller's context on return
+									// when we leave the last implicitly-called method
+									if ((abs.isImplicit() && !callerD1sConditional)
+											|| aliasing.getAliasingStrategy().requiresAnalysisOnReturn()) {
+										if (singleCallerD1 != null) {
+											aliasing.computeAliases(singleCallerD1, iCallStmt, null, res, methodOfCallsite, abs);
+										} else {
+											for (Abstraction d1 : callerD1s) {
 
-										aliasing.computeAliases(d1, iCallStmt, null, res, methodOfCallsite, abs);
+												aliasing.computeAliases(d1, iCallStmt, null, res, methodOfCallsite, abs);
+											}
+										}
 									}
-								}
 
-								// Set the corresponding call site
-								if (abs != newSource) {
-									abs.setCorrespondingCallSite(iCallStmt);
+									// Set the corresponding call site
+									if (abs != newSource) {
+										abs.setCorrespondingCallSite(iCallStmt);
+									}
 								}
 							}
 						}
-						return res;
+						return res == null ? Collections.<Abstraction>emptySet() : res;
 					}
 
 				};
@@ -798,8 +849,11 @@ public class InfoflowProblem extends AbstractInfoflowProblem {
 						else
 							newSource = source;
 
-						ByReferenceBoolean killSource = new ByReferenceBoolean();
-						ByReferenceBoolean killAll = new ByReferenceBoolean();
+						Scratch scratch = SCRATCH.get();
+						ByReferenceBoolean killSource = scratch.killSource;
+						killSource.value = false;
+						ByReferenceBoolean killAll = scratch.killAll;
+						killAll.value = false;
 						Set<Abstraction> res = propagationRules.applyCallToReturnFlowFunction(d1, newSource, iCallStmt,
 								killSource, killAll, true);
 						if (killAll.value)
@@ -812,7 +866,7 @@ public class InfoflowProblem extends AbstractInfoflowProblem {
 
 						// Initialize the result set
 						if (res == null)
-							res = new HashSet<>();
+							res = new HashSet<>(4);
 
 						if (newSource.getTopPostdominator() != null
 								&& newSource.getTopPostdominator().getUnit() == null)
@@ -964,7 +1018,7 @@ public class InfoflowProblem extends AbstractInfoflowProblem {
 				// If we are performing lazy aliasing, we need to retain all
 				// taints
 				if (aliasing.getAliasingStrategy().isLazyAnalysis() && Aliasing.canHaveAliases(ap)) {
-					res = new HashSet<>();
+					res = new HashSet<>(4);
 					res.add(ap);
 				}
 

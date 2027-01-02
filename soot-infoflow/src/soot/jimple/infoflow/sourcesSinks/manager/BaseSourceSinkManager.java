@@ -21,7 +21,7 @@ import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 
 import heros.solver.IDESolver;
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.FastHierarchy;
 import soot.Hierarchy;
 import soot.Scene;
@@ -478,7 +478,7 @@ public abstract class BaseSourceSinkManager
 					DefinitionStmt defStmt = (DefinitionStmt) sCallSite;
 					AccessPath ap = manager.getAccessPathFactory().createAccessPath(defStmt.getLeftOp(), null, null,
 							true, false, true, ArrayTaintType.ContentsAndLength, false);
-					sourcePairs.add(new Pair<>(ap, def));
+					sourcePairs.add(Pair.of(ap, def));
 				}
 				continue;
 			}
@@ -493,11 +493,11 @@ public abstract class BaseSourceSinkManager
 				// no immutable aliases, we overwrite the return values as a whole
 				AccessPath ap = manager.getAccessPathFactory().createAccessPath(defStmt.getLeftOp(), null, null, true,
 						false, true, ArrayTaintType.ContentsAndLength, false);
-				sourcePairs.add(new Pair<>(ap, def));
+				sourcePairs.add(Pair.of(ap, def));
 			} else if (iexpr instanceof InstanceInvokeExpr && returnType == VoidType.v()) {
 				InstanceInvokeExpr iinv = (InstanceInvokeExpr) sCallSite.getInvokeExpr();
 				AccessPath ap = manager.getAccessPathFactory().createAccessPath(iinv.getBase(), true);
-				sourcePairs.add(new Pair<>(ap, def));
+				sourcePairs.add(Pair.of(ap, def));
 			}
 		}
 		return sourcePairs;
@@ -537,7 +537,7 @@ public abstract class BaseSourceSinkManager
 			}
 
 			for (AccessPath ap : aps)
-				pairs.add(new Pair<>(ap, def));
+				pairs.add(Pair.of(ap, def));
 
 			if (pairs.isEmpty() && manager.getConfig()
 					.getImplicitFlowMode() != InfoflowConfiguration.ImplicitFlowMode.NoImplicitFlows) {
@@ -546,7 +546,7 @@ public abstract class BaseSourceSinkManager
 				// if implicit flows are enabled. Think of a method with only constant arguments
 				// but
 				// is influenced by a tainted condition.
-				pairs.add(new Pair<>(AccessPath.getEmptyAccessPath(), def));
+				pairs.add(Pair.of(AccessPath.getEmptyAccessPath(), def));
 			}
 		}
 
@@ -857,8 +857,8 @@ public abstract class BaseSourceSinkManager
 			sourceMethods = new HashMultiMap<>();
 			sourceFields = new HashMultiMap<>();
 			sourceStatements = new HashMultiMap<>();
-			for (Pair<String, ISourceSinkDefinition> entry : sourceDefs) {
-				ISourceSinkDefinition sourceSinkDef = entry.getO2();
+			for (org.apache.commons.lang3.tuple.Pair<String, ISourceSinkDefinition> entry : sourceDefs) {
+				ISourceSinkDefinition sourceSinkDef = entry.getRight();
 				if (sourceSinkDef instanceof MethodSourceSinkDefinition) {
 					SootMethodAndClass method = ((MethodSourceSinkDefinition) sourceSinkDef).getMethod();
 					String returnType = method.getReturnType();
@@ -876,13 +876,13 @@ public abstract class BaseSourceSinkManager
 						if (sootMethod != null)
 							sourceMethods.put(sootMethod, sourceSinkDef);
 					} else {
-						SootMethod sm = grabMethod(entry.getO1());
+						SootMethod sm = grabMethod(entry.getLeft());
 						if (sm != null)
 							sourceMethods.put(sm, sourceSinkDef);
 					}
 
 				} else if (sourceSinkDef instanceof FieldSourceSinkDefinition) {
-					SootField sf = Scene.v().grabField(entry.getO1());
+					SootField sf = Scene.v().grabField(entry.getLeft());
 					if (sf != null)
 						sourceFields.put(sf, sourceSinkDef);
 				} else if (sourceSinkDef instanceof StatementSourceSinkDefinition) {
@@ -899,8 +899,8 @@ public abstract class BaseSourceSinkManager
 			sinkFields = new HashMultiMap<>();
 			sinkReturnMethods = new HashMultiMap<>();
 			sinkStatements = new HashMultiMap<>();
-			for (Pair<String, ISourceSinkDefinition> entry : sinkDefs) {
-				ISourceSinkDefinition sourceSinkDef = entry.getO2();
+			for (org.apache.commons.lang3.tuple.Pair<String, ISourceSinkDefinition> entry : sinkDefs) {
+				ISourceSinkDefinition sourceSinkDef = entry.getRight();
 				if (sourceSinkDef instanceof MethodSourceSinkDefinition) {
 					MethodSourceSinkDefinition methodSourceSinkDef = ((MethodSourceSinkDefinition) sourceSinkDef);
 					if (methodSourceSinkDef.getCallType() == CallType.Return) {
@@ -925,16 +925,16 @@ public abstract class BaseSourceSinkManager
 								initializeConditions(sootMethod, methodSourceSinkDef);
 							}
 						} else {
-							SootMethod sm = grabMethod(entry.getO1());
+							SootMethod sm = grabMethod(entry.getLeft());
 							if (sm != null) {
-								sinkMethods.put(sm, entry.getO2());
+								sinkMethods.put(sm, entry.getRight());
 								initializeConditions(sm, methodSourceSinkDef);
 							}
 						}
 					}
 
 				} else if (sourceSinkDef instanceof FieldSourceSinkDefinition) {
-					SootField sf = Scene.v().grabField(entry.getO1());
+					SootField sf = Scene.v().grabField(entry.getLeft());
 					if (sf != null)
 						sinkFields.put(sf, sourceSinkDef);
 				} else if (sourceSinkDef instanceof StatementSourceSinkDefinition) {

@@ -1,6 +1,7 @@
 package soot.jimple.infoflow.methodSummary.generator;
 
 import java.io.File;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -345,13 +346,13 @@ public class SummaryGenerator {
 			// those methods that have been overwritten in the child class. From Java 8,
 			// interfaces can implement default methods. Therefore, methods of implemented
 			// interfaces need to be analyzed as well.
-			List<SootClass> parentClasses = new ArrayList<>();
+			ArrayDeque<SootClass> parentClasses = new ArrayDeque<>();
 			if (sc.hasSuperclass())
 				parentClasses.add(sc.getSuperclassUnsafe());
 			parentClasses.addAll(sc.getInterfaces());
 			Set<SootClass> doneClasses = new HashSet<>();
 			while (!parentClasses.isEmpty()) {
-				SootClass curClass = parentClasses.remove(0);
+				SootClass curClass = parentClasses.removeFirst();
 				if (curClass == null || curClass.getName().equals("java.lang.Object") || doneClasses.contains(curClass))
 					continue;
 
@@ -495,11 +496,11 @@ public class SummaryGenerator {
 	private Collection<? extends String> getImplementorsOf(SootClass sc) {
 		Set<String> classes = new HashSet<>();
 		Set<SootClass> doneSet = new HashSet<>();
-		List<SootClass> workList = new ArrayList<>();
+		ArrayDeque<SootClass> workList = new ArrayDeque<>();
 		workList.add(sc);
 
 		while (!workList.isEmpty()) {
-			SootClass curClass = workList.remove(0);
+			SootClass curClass = workList.removeFirst();
 			if (!doneSet.add(curClass))
 				continue;
 			if (curClass.isConcrete())

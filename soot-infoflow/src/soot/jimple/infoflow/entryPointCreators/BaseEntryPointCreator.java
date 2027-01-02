@@ -654,7 +654,7 @@ public abstract class BaseEntryPointCreator implements IEntryPointCreator {
 			});
 
 			if (!constructors.isEmpty()) {
-				SootMethod currentMethod = constructors.remove(0);
+				SootMethod currentMethod = constructors.get(0);
 				List<Value> params = new LinkedList<Value>();
 				for (Type type : currentMethod.getParameterTypes()) {
 					// We need to reset the construction stack. Just because we

@@ -1,5 +1,6 @@
 package soot.jimple.infoflow.methodSummary.data.provider;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -30,11 +31,11 @@ public abstract class AbstractMethodSummaryProvider implements IMethodSummaryPro
 	public List<String> getSubclassesOf(String className) {
 		ensureHierarchy();
 
-		List<String> worklist = new ArrayList<>();
+		ArrayDeque<String> worklist = new ArrayDeque<>();
 		List<String> subclasses = new ArrayList<>();
 		worklist.add(className);
 		while (!worklist.isEmpty()) {
-			Set<String> scs = classToSubclasses.get(worklist.remove(0));
+			Set<String> scs = classToSubclasses.get(worklist.removeFirst());
 			if (subclasses.addAll(scs))
 				worklist.addAll(scs);
 		}
@@ -45,11 +46,11 @@ public abstract class AbstractMethodSummaryProvider implements IMethodSummaryPro
 	public List<String> getSuperclassesOf(String className) {
 		ensureHierarchy();
 
-		List<String> worklist = new ArrayList<>();
+		ArrayDeque<String> worklist = new ArrayDeque<>();
 		List<String> superclasses = new ArrayList<>();
 		worklist.add(className);
 		while (!worklist.isEmpty()) {
-			String scs = classToSuperclass.get(worklist.remove(0));
+			String scs = classToSuperclass.get(worklist.removeFirst());
 			if (scs != null && !scs.isEmpty()) {
 				superclasses.add(scs);
 				worklist.add(scs);
@@ -62,11 +63,11 @@ public abstract class AbstractMethodSummaryProvider implements IMethodSummaryPro
 	public Collection<String> getSuperinterfacesOf(String className) {
 		ensureHierarchy();
 
-		List<String> worklist = new ArrayList<>();
+		ArrayDeque<String> worklist = new ArrayDeque<>();
 		List<String> superinterfaces = new ArrayList<>();
 		worklist.add(className);
 		while (!worklist.isEmpty()) {
-			Set<String> intfs = classToInterfaces.get(worklist.remove(0));
+			Set<String> intfs = classToInterfaces.get(worklist.removeFirst());
 			if (intfs != null && !intfs.isEmpty()) {
 				superinterfaces.addAll(intfs);
 				worklist.addAll(intfs);
@@ -79,12 +80,12 @@ public abstract class AbstractMethodSummaryProvider implements IMethodSummaryPro
 	public List<String> getImplementersOfInterface(String className) {
 		ensureHierarchy();
 
-		List<String> worklist = new ArrayList<>();
+		ArrayDeque<String> worklist = new ArrayDeque<>();
 		List<String> implementers = new ArrayList<>();
 		worklist.add(className);
 		worklist.addAll(getSubInterfacesOf(className));
 		while (!worklist.isEmpty()) {
-			Set<String> scs = interfaceToImplementers.get(worklist.remove(0));
+			Set<String> scs = interfaceToImplementers.get(worklist.removeFirst());
 			implementers.addAll(scs);
 		}
 		return implementers;
@@ -94,11 +95,11 @@ public abstract class AbstractMethodSummaryProvider implements IMethodSummaryPro
 	public Set<String> getSubInterfacesOf(String className) {
 		ensureHierarchy();
 
-		List<String> worklist = new ArrayList<>();
+		ArrayDeque<String> worklist = new ArrayDeque<>();
 		Set<String> subInterfaces = new HashSet<>();
 		worklist.add(className);
 		while (!worklist.isEmpty()) {
-			Set<String> scs = interfaceToSubInterfaces.get(worklist.remove(0));
+			Set<String> scs = interfaceToSubInterfaces.get(worklist.removeFirst());
 			if (subInterfaces.addAll(scs))
 				worklist.addAll(scs);
 		}

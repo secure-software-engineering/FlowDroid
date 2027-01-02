@@ -161,4 +161,11 @@ public class SparseInfoflowSolver extends InfoflowSolver {
 
     // Note: The ReturnFlowFunction depends on the successor to determine whether the return is exceptional or not.
     //       To keep this solver compatible with the default flow functions, we do not override processExit().
+
+    @Override
+    public void cleanup() {
+        super.cleanup();
+        if (propagationStrategy != null)
+            propagationStrategy.cleanup();
+    }
 }

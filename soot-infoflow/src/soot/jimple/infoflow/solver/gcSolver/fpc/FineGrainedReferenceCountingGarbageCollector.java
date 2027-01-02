@@ -1,6 +1,6 @@
 package soot.jimple.infoflow.solver.gcSolver.fpc;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import heros.solver.PathEdge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +27,7 @@ public abstract class FineGrainedReferenceCountingGarbageCollector<N, D>
 
 	private class GCThread extends Thread {
 
-		private boolean finished = false;
+		private volatile boolean finished = false;
 
 		public GCThread() {
 			setName("Fine-grained aggressive IFDS Garbage Collector");
@@ -88,7 +88,32 @@ public abstract class FineGrainedReferenceCountingGarbageCollector<N, D>
 		logger.info(String.format("Remaining Path edges count is %d", getRemainingPathEdgeCount()));
 		logger.info(String.format("Recorded Maximum Path edges count is %d", getMaxPathEdgeCount()));
 		logger.info(String.format("Recorded Maximum memory consumption is %d", getMaxMemoryConsumption()));
-		gcThread.finish();
+		GCThread thread = gcThread;
+		if (thread != null)
+			thread.finish();
+	}
+
+	@Override
+	public void cleanup() {
+		GCThread thread = gcThread;
+		if (thread != null) {
+			thread.finish();
+			if (thread != Thread.currentThread()) {
+				boolean interrupted = false;
+				for (;;) {
+					try {
+						thread.join();
+						break;
+					} catch (InterruptedException e) {
+						interrupted = true;
+					}
+				}
+				if (interrupted)
+					Thread.currentThread().interrupt();
+			}
+			gcThread = null;
+		}
+		super.cleanup();
 	}
 
 	/**
@@ -115,17 +140,13 @@ public abstract class FineGrainedReferenceCountingGarbageCollector<N, D>
 
 	@Override
 	protected void onAfterRemoveEdges() {
-		int pec = 0;
-		for (Integer i : jumpFnCounter.values()) {
-			pec += i;
-		}
-		this.maxPathEdgeCount = Math.max(this.maxPathEdgeCount, pec);
+		this.maxPathEdgeCount = Math.max(this.maxPathEdgeCount, getCurrentPathEdgeCount());
 		this.maxMemoryConsumption = Math.max(this.maxMemoryConsumption, getUsedMemory());
 	}
 
 	@Override
 	protected Pair<SootMethod, D> genAbstraction(PathEdge<N, D> edge) {
 		SootMethod method = icfg.getMethodOf(edge.getTarget());
-		return new Pair<>(method, edge.factAtSource());
+		return Pair.of(method, edge.factAtSource());
 	}
 }

@@ -22,6 +22,8 @@ public class AccessPathPropagator {
 	private final Abstraction d1;
 	private final Abstraction d2;
 
+	private int cachedHashCode = 0;
+
 	public AccessPathPropagator(Taint taint) {
 		this(taint, null, null);
 	}
@@ -146,6 +148,8 @@ public class AccessPathPropagator {
 
 	@Override
 	public int hashCode() {
+		if (cachedHashCode != 0)
+			return cachedHashCode;
 		final int prime = 31;
 		int result = 1;
 		result = prime * result + ((taint == null) ? 0 : taint.hashCode());
@@ -156,6 +160,7 @@ public class AccessPathPropagator {
 		result = prime * result + ((d1 == null) ? 0 : d1.hashCode());
 		result = prime * result + ((d2 == null) ? 0 : d2.hashCode());
 		result = prime * result + (inversePropagator ? 1 : 0);
+		cachedHashCode = result;
 		return result;
 	}
 

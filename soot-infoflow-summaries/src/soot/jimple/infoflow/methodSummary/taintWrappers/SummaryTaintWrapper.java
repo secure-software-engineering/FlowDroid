@@ -2,12 +2,11 @@ package soot.jimple.infoflow.methodSummary.taintWrappers;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
-import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,7 +19,7 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import heros.solver.PathEdge;
 import soot.ArrayType;
 import soot.FastHierarchy;
@@ -89,6 +88,7 @@ import soot.jimple.infoflow.methodSummary.taintWrappers.resolvers.SummaryResolve
 import soot.jimple.infoflow.methodSummary.taintWrappers.resolvers.SummaryResponse;
 import soot.jimple.infoflow.solver.EndSummary;
 import soot.jimple.infoflow.solver.IFollowReturnsPastSeedsHandler;
+import soot.jimple.infoflow.solver.IInfoflowSolver;
 import soot.jimple.infoflow.taintWrappers.IReversibleTaintWrapper;
 import soot.jimple.infoflow.taintWrappers.ITaintPropagationWrapper;
 import soot.jimple.infoflow.typing.TypeUtils;
@@ -127,11 +127,15 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 	protected IContainerStrategyFactory containerStrategyFactory;
 
 	protected SummaryApplicationAI aiAgent = null;
-	private final ConcurrentHashMap<String, Set<SootMethod>> hierarchyImplementorCache = new ConcurrentHashMap<>();
-	private final ConcurrentHashMap<String, SootField> fieldCache = new ConcurrentHashMap<>();
-	private final ConcurrentHashMap<String, Type> typeCache = new ConcurrentHashMap<>();
-	private final Set<String> missingFieldCache = ConcurrentHashMap.newKeySet();
-	private final Set<String> missingTypeCache = ConcurrentHashMap.newKeySet();
+	private ConcurrentHashMap<String, Set<SootMethod>> hierarchyImplementorCache = new ConcurrentHashMap<>();
+	private ConcurrentHashMap<String, SootField> fieldCache = new ConcurrentHashMap<>();
+	private ConcurrentHashMap<String, Type> typeCache = new ConcurrentHashMap<>();
+	private Set<String> missingFieldCache = ConcurrentHashMap.newKeySet();
+	private Set<String> missingTypeCache = ConcurrentHashMap.newKeySet();
+	private Set<Pair<Abstraction, SootMethod>> spawnedUserCodeContexts = ConcurrentHashMap.newKeySet();
+	private ConcurrentHashMap<SootMethod, Boolean> supportsCalleeMethodCache = new ConcurrentHashMap<>();
+	private ConcurrentHashMap<Stmt, Boolean> supportsCalleeStatementCache = new ConcurrentHashMap<>();
+	private ConcurrentHashMap<Stmt, Boolean> isExclusiveCache = new ConcurrentHashMap<>();
 
 	/**
 	 * Handler that is used for injecting taints from callbacks implemented in user
@@ -186,7 +190,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 				ClassSummaries summaries = getFlowSummariesForMethod(sCallSite, sCallSite.getInvokeExpr().getMethod(),
 						null);
 
-				List<AccessPathPropagator> worklist = new ArrayList<>();
+				ArrayDeque<AccessPathPropagator> worklist = new ArrayDeque<>();
 				for (MethodFlow flow : summaries.getAllFlows()) {
 					FlowSource src = flow.source();
 					FlowSink tgt = flow.sink();
@@ -284,7 +288,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 
 				// Apply the aggregated propagators
 				AccessPathPropagator rootPropagator = getOriginalCallSite(propagator);
-				Set<AccessPath> resultAPs = applyFlowsIterative(flowsInTarget, new ArrayList<>(workSet), reverseFlows,
+				Set<AccessPath> resultAPs = applyFlowsIterative(flowsInTarget, new ArrayDeque<>(workSet), reverseFlows,
 						rootPropagator.getStmt(), d2, true);
 
 				// Propagate the access paths
@@ -440,6 +444,10 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		this.typeCache.clear();
 		this.missingFieldCache.clear();
 		this.missingTypeCache.clear();
+		this.spawnedUserCodeContexts.clear();
+		this.supportsCalleeMethodCache.clear();
+		this.supportsCalleeStatementCache.clear();
+		this.isExclusiveCache.clear();
 		this.userCodeTaints.clear();
 
 		// Register the taint propagation handler
@@ -448,6 +456,24 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 		// If we have a fallback wrapper, we need to initialize that one as well
 		if (fallbackWrapper != null)
 			fallbackWrapper.initialize(manager);
+	}
+
+	@Override
+	public void cleanup() {
+		this.hierarchyImplementorCache = new ConcurrentHashMap<>();
+		this.fieldCache = new ConcurrentHashMap<>();
+		this.typeCache = new ConcurrentHashMap<>();
+		this.missingFieldCache = ConcurrentHashMap.newKeySet();
+		this.missingTypeCache = ConcurrentHashMap.newKeySet();
+		this.spawnedUserCodeContexts = ConcurrentHashMap.newKeySet();
+		this.supportsCalleeMethodCache = new ConcurrentHashMap<>();
+		this.supportsCalleeStatementCache = new ConcurrentHashMap<>();
+		this.isExclusiveCache = new ConcurrentHashMap<>();
+		this.userCodeTaints = new ConcurrentHashMultiMap<>();
+		if (this.summaryResolver != null)
+			this.summaryResolver.cleanup();
+		if (this.fallbackWrapper != null)
+			this.fallbackWrapper.cleanup();
 	}
 
 	class HierarchyInjector implements PreAnalysisHandler {
@@ -905,7 +931,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 				continue;
 
 			// Check whether the incoming taint matches a clear
-			List<AccessPathPropagator> workList = new ArrayList<AccessPathPropagator>();
+			ArrayDeque<AccessPathPropagator> workList = new ArrayDeque<>();
 			boolean preventPropagation = false;
 			for (Taint taint : taintsFromAP) {
 				boolean killTaint = false;
@@ -979,12 +1005,13 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 	 * @param killIncomingTaint
 	 * @return The set of outgoing access paths
 	 */
-	private Set<AccessPath> applyFlowsIterative(MethodSummaries flowsInCallee, List<AccessPathPropagator> workList,
-			boolean reverseFlows, Stmt stmt, Abstraction incoming, boolean killIncomingTaint) {
+	private Set<AccessPath> applyFlowsIterative(MethodSummaries flowsInCallee,
+			ArrayDeque<AccessPathPropagator> workList, boolean reverseFlows, Stmt stmt, Abstraction incoming,
+			boolean killIncomingTaint) {
 		Set<AccessPath> res = null;
 		Set<AccessPathPropagator> doneSet = new HashSet<AccessPathPropagator>(workList);
 		while (!workList.isEmpty()) {
-			final AccessPathPropagator curPropagator = workList.remove(0);
+			final AccessPathPropagator curPropagator = workList.removeFirst();
 			final GapDefinition curGap = curPropagator.getGap();
 			// Make sure we don't have invalid data
 			if (curGap != null && curPropagator.getParent() == null)
@@ -1219,9 +1246,14 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 	private Set<AccessPathPropagator> spawnAnalysisForAbstraction(SootMethod implementor,
 			AccessPathPropagator propagator, Abstraction abs, AccessPathPropagator parent, GapDefinition gap,
 			AccessPathPropagator pparent, Set<AccessPathPropagator> outgoingTaints) {
-		Set<EndSummary<Unit, Abstraction>> endSummary = manager.getMainSolver().endSummary(implementor, abs);
-		if (endSummary != null && !endSummary.isEmpty()) {
+		IInfoflowSolver mainSolver = manager.getMainSolver();
+		if (mainSolver == null)
+			return outgoingTaints;
+		Set<EndSummary<Unit, Abstraction>> endSummary = mainSolver.endSummary(implementor, abs);
+		if (endSummary != null) {
+			boolean hasSummary = false;
 			for (EndSummary<Unit, Abstraction> pair : endSummary) {
+				hasSummary = true;
 				if (outgoingTaints == null)
 					outgoingTaints = new HashSet<>();
 
@@ -1245,18 +1277,35 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 					}
 				}
 			}
-			return outgoingTaints;
+			if (hasSummary)
+				return outgoingTaints;
 		}
 
 		// Register the new context so that we can get the taints back
-		this.userCodeTaints.put(new Pair<>(abs, implementor), propagator);
+		Pair<Abstraction, SootMethod> key = Pair.of(abs, implementor);
+		boolean newContext = registerUserCodeTaint(key, propagator);
 
 		// if we don't have a summary, we need to inject the taints into the solver
-		for (Unit sP : manager.getICFG().getStartPointsOf(implementor)) {
-			PathEdge<Unit, Abstraction> edge = new PathEdge<>(abs, sP, abs);
-			manager.getMainSolver().processEdge(edge);
+		if (newContext) {
+			IInfoflowSolver solver = manager.getMainSolver();
+			if (solver != null) {
+				for (Unit sP : manager.getICFG().getStartPointsOf(implementor)) {
+					PathEdge<Unit, Abstraction> edge = new PathEdge<>(abs, sP, abs);
+					solver.processEdge(edge);
+				}
+			}
 		}
 		return outgoingTaints;
+	}
+
+	@SuppressWarnings("unchecked")
+	private boolean registerUserCodeTaint(Pair<Abstraction, SootMethod> key, AccessPathPropagator propagator) {
+		if (this.userCodeTaints instanceof ConcurrentHashMultiMap) {
+			return ((ConcurrentHashMultiMap<Pair<Abstraction, SootMethod>, AccessPathPropagator>) this.userCodeTaints)
+					.putAndCheckKeyCreated(key, propagator);
+		}
+		this.userCodeTaints.put(key, propagator);
+		return this.spawnedUserCodeContexts.add(key);
 	}
 
 	protected AccessPathPropagator safePopParent(AccessPathPropagator curPropagator) {
@@ -1442,12 +1491,12 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 
 	private Set<SootMethod> computeHierarchyImplementors(SootMethod method, String subSig) {
 		Set<SootMethod> implementors = new HashSet<SootMethod>();
-		List<SootClass> workList = new ArrayList<SootClass>();
+		ArrayDeque<SootClass> workList = new ArrayDeque<>();
 		workList.add(method.getDeclaringClass());
 		Set<SootClass> doneSet = new HashSet<SootClass>();
 
 		while (!workList.isEmpty()) {
-			SootClass curClass = workList.remove(0);
+			SootClass curClass = workList.removeFirst();
 			if (!doneSet.add(curClass))
 				continue;
 
@@ -2162,6 +2211,25 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 
 	@Override
 	public boolean isExclusive(Stmt stmt, Abstraction taintedPath) {
+		final boolean cacheable = fallbackWrapper == null && stmt != null;
+		if (cacheable) {
+			Boolean cached = isExclusiveCache.get(stmt);
+			if (cached != null) {
+				if (cached)
+					wrapperHits.getAndIncrement();
+				else
+					wrapperMisses.getAndIncrement();
+				return cached;
+			}
+		}
+
+		boolean result = computeIsExclusive(stmt, taintedPath);
+		if (cacheable)
+			isExclusiveCache.put(stmt, result);
+		return result;
+	}
+
+	private boolean computeIsExclusive(Stmt stmt, Abstraction taintedPath) {
 		// If we directly support the callee, we are exclusive in any case
 		if (supportsCallee(stmt)) {
 			wrapperHits.getAndIncrement();
@@ -2210,6 +2278,18 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 
 	@Override
 	public boolean supportsCallee(SootMethod method) {
+		if (fallbackWrapper == null && method != null) {
+			Boolean cached = supportsCalleeMethodCache.get(method);
+			if (cached != null)
+				return cached;
+			boolean result = computeSupportsCallee(method);
+			supportsCalleeMethodCache.put(method, result);
+			return result;
+		}
+		return computeSupportsCallee(method);
+	}
+
+	private boolean computeSupportsCallee(SootMethod method) {
 		// Check whether we directly support that class
 		SootClass declClass = method.getDeclaringClass();
 		if (declClass == null)
@@ -2242,6 +2322,18 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 
 	@Override
 	public boolean supportsCallee(Stmt callSite) {
+		if (fallbackWrapper == null && callSite != null) {
+			Boolean cached = supportsCalleeStatementCache.get(callSite);
+			if (cached != null)
+				return cached;
+			boolean result = computeSupportsCallee(callSite);
+			supportsCalleeStatementCache.put(callSite, result);
+			return result;
+		}
+		return computeSupportsCallee(callSite);
+	}
+
+	private boolean computeSupportsCallee(Stmt callSite) {
 		if (!callSite.containsInvokeExpr())
 			return false;
 
@@ -2272,7 +2364,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 	 *         context. If no such propagators exist, null is returned.
 	 */
 	Set<AccessPathPropagator> getUserCodeTaints(Abstraction abs, SootMethod callee) {
-		return this.userCodeTaints.get(new Pair<>(abs, callee));
+		return this.userCodeTaints.get(Pair.of(abs, callee));
 	}
 
 	@Override
@@ -2328,7 +2420,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 				continue;
 
 			boolean killTaint = false;
-			List<AccessPathPropagator> workList = new ArrayList<AccessPathPropagator>();
+			ArrayDeque<AccessPathPropagator> workList = new ArrayDeque<>();
 			for (Taint taint : taintsFromAP) {
 				boolean preventPropagation = false;
 				if (flowsInCallee.hasClears()) {
@@ -2454,7 +2546,7 @@ public class SummaryTaintWrapper implements IReversibleTaintWrapper, ICollection
 			if (flowsInCallee == null || flowsInCallee.isEmpty())
 				continue;
 
-			List<AccessPathPropagator> workList = new ArrayList<AccessPathPropagator>();
+			ArrayDeque<AccessPathPropagator> workList = new ArrayDeque<>();
 			for (Taint taint : taintsFromAP) {
 				if (!killIncomingTaint.value && flowsInCallee.hasClears()) {
 					for (MethodClear clear : flowsInCallee.getAllClears()) {

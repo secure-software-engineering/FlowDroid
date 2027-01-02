@@ -1,6 +1,6 @@
 package soot.jimple.infoflow.solver.gcSolver.fpc;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import heros.solver.PathEdge;
 import soot.SootMethod;
 import soot.jimple.infoflow.collect.MyConcurrentHashMap;
@@ -22,7 +22,7 @@ public class NormalGarbageCollector<N, D extends FastSolverLinkedNode<D, N>>
 
 	protected static final Logger logger = LoggerFactory.getLogger(NormalGarbageCollector.class);
 	protected final AbstrationDependencyGraph<D> abstDependencyGraph;
-	protected final MyConcurrentHashMap<Pair<SootMethod, D>, Map<EndSummary<N, D>, EndSummary<N, D>>> endSummary;
+	protected MyConcurrentHashMap<Pair<SootMethod, D>, Map<EndSummary<N, D>, EndSummary<N, D>>> endSummary;
 
 	public NormalGarbageCollector(BiDiInterproceduralCFG<N, SootMethod> icfg,
 			ConcurrentHashMultiMap<Pair<SootMethod, D>, PathEdge<N, D>> jumpFunctions,
@@ -68,6 +68,14 @@ public class NormalGarbageCollector<N, D extends FastSolverLinkedNode<D, N>>
 	@Override
 	protected IGCReferenceProvider<Pair<SootMethod, D>> createReferenceProvider() {
 		return null;
+	}
+
+	@Override
+	public void cleanup() {
+		super.cleanup();
+		if (abstDependencyGraph != null)
+			abstDependencyGraph.clear();
+		endSummary = new MyConcurrentHashMap<>();
 	}
 
 	@Override

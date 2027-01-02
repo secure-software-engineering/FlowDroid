@@ -93,4 +93,11 @@ public interface ITaintPropagationRule {
 	public Collection<Abstraction> propagateReturnFlow(Collection<Abstraction> callerD1s, Abstraction calleeD1,
 			Abstraction source, Stmt stmt, Stmt retSite, Stmt callSite, ByReferenceBoolean killAll);
 
+	/**
+	 * Releases all cached resources held by this propagation rule. Implementations
+	 * must be idempotent.
+	 */
+	default void cleanup() {
+	}
+
 }

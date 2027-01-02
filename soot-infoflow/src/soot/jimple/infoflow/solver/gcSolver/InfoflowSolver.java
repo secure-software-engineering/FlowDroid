@@ -132,11 +132,18 @@ public class InfoflowSolver extends IFDSSolver<Unit, Abstraction, IInfoflowCFG>
 
 	@Override
 	public void cleanup() {
+		IGarbageCollector<?, ?> collector = this.garbageCollector;
+		if (collector != null) {
+			collector.cleanup();
+			this.garbageCollector = null;
+		}
+		this.solverPeerGroup = null;
 		this.jumpFunctions = new ConcurrentHashMultiMap<>();
 		this.incoming.clear();
 		this.endSummary.clear();
 		if (this.ffCache != null)
 			this.ffCache.invalidate();
+		this.memoryManager = null;
 	}
 
 	@Override

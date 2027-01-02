@@ -5,14 +5,16 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Stack;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.jimple.Stmt;
 import soot.jimple.infoflow.InfoflowConfiguration;
 import soot.jimple.infoflow.InfoflowConfiguration.PathConfiguration;
 import soot.jimple.infoflow.sourcesSinks.definitions.ISourceSinkDefinition;
 import soot.jimple.infoflow.util.extensiblelist.ExtensibleList;
+import soot.util.CopyOnWriteFastStack;
 
 /**
  * Extension of {@link SourceContext} that also allows a paths from the source
@@ -23,7 +25,7 @@ import soot.jimple.infoflow.util.extensiblelist.ExtensibleList;
 public class SourceContextAndPath extends SourceContext implements Cloneable {
 
 	protected ExtensibleList<Abstraction> path = null;
-	protected ExtensibleList<Stmt> callStack = null;
+	protected CopyOnWriteFastStack<Stmt> callStack = null;
 	protected int neighborCounter = 0;
 	protected InfoflowConfiguration config;
 
@@ -129,9 +131,9 @@ public class SourceContextAndPath extends SourceContext implements Cloneable {
 			Stmt topStmt = this.callStack == null ? null : this.callStack.getLast();
 
 			// Collect all additional statements on the call stack...
-			Iterator<Stmt> callStackIt = other.callStack.reverseIterator();
-			while (callStackIt.hasNext()) {
-				Stmt next = callStackIt.next();
+			ListIterator<Stmt> callStackIt = other.callStack.listIterator(other.callStack.size());
+			while (callStackIt.hasPrevious()) {
+				Stmt next = callStackIt.previous();
 				if (next == topStmt)
 					break;
 				callStackBuf.push(next);
@@ -139,10 +141,10 @@ public class SourceContextAndPath extends SourceContext implements Cloneable {
 
 			if (callStackBuf.size() > 0) {
 				if (extendedScap.callStack == null)
-					extendedScap.callStack = new ExtensibleList<>();
+					extendedScap.callStack = new CopyOnWriteFastStack<>();
 				// ...and append them.
 				while (!callStackBuf.isEmpty())
-					extendedScap.callStack.add(callStackBuf.pop());
+					extendedScap.callStack.push(callStackBuf.pop());
 			}
 		}
 
@@ -223,11 +225,11 @@ public class SourceContextAndPath extends SourceContext implements Cloneable {
 			if (scap == null)
 				scap = this.clone();
 			if (scap.callStack == null)
-				scap.callStack = new ExtensibleList<Stmt>();
+				scap.callStack = new CopyOnWriteFastStack<>();
 			else if (pathConfig != null && pathConfig.getMaxCallStackSize() > 0
 					&& scap.callStack.size() >= pathConfig.getMaxCallStackSize())
 				return null;
-			scap.callStack.add(abs.getCorrespondingCallSite());
+			scap.callStack.push(abs.getCorrespondingCallSite());
 		}
 
 		this.neighborCounter = abs.getNeighbors() == null ? 0 : abs.getNeighbors().size();
@@ -246,17 +248,10 @@ public class SourceContextAndPath extends SourceContext implements Cloneable {
 			return null;
 
 		SourceContextAndPath scap = clone();
-		Stmt lastStmt = null;
-		Object c = scap.callStack.removeLast();
-		if (c instanceof ExtensibleList) {
-			lastStmt = scap.callStack.getLast();
-			scap.callStack = (ExtensibleList<Stmt>) c;
-		} else
-			lastStmt = (Stmt) c;
-
+		Stmt lastStmt = scap.callStack.removeLast();
 		if (scap.callStack.isEmpty())
 			scap.callStack = null;
-		return new Pair<>(scap, lastStmt);
+		return Pair.of(scap, lastStmt);
 	}
 
 	/**
@@ -335,7 +330,7 @@ public class SourceContextAndPath extends SourceContext implements Cloneable {
 		if (path != null)
 			scap.path = new ExtensibleList<Abstraction>(this.path);
 		if (callStack != null)
-			scap.callStack = new ExtensibleList<Stmt>(callStack);
+			scap.callStack = new CopyOnWriteFastStack<>(callStack);
 		return scap;
 	}
 

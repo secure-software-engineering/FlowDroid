@@ -2,6 +2,7 @@ package soot.jimple.infoflow.solver.gcSolver;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Set of multiple garbage collectors that share a set of active dependencies
@@ -11,7 +12,7 @@ import java.util.Collection;
  */
 public class GarbageCollectorPeerGroup<A> implements IGarbageCollectorPeer<A> {
 
-	private final Collection<IGarbageCollectorPeer<A>> peers;
+	private Collection<IGarbageCollectorPeer<A>> peers;
 
 	public GarbageCollectorPeerGroup() {
 		this.peers = new ArrayList<>();
@@ -44,6 +45,25 @@ public class GarbageCollectorPeerGroup<A> implements IGarbageCollectorPeer<A> {
 	 */
 	public void addGarbageCollector(IGarbageCollectorPeer<A> peer) {
 		this.peers.add(peer);
+	}
+
+	@Override
+	public void cleanup() {
+		Collection<IGarbageCollectorPeer<A>> oldPeers = this.peers;
+		if (oldPeers == null || oldPeers.isEmpty())
+			return;
+		List<IGarbageCollectorPeer<A>> snapshot = new ArrayList<>(oldPeers);
+		this.peers = new ArrayList<>();
+		for (IGarbageCollectorPeer<A> peer : snapshot) {
+			if (peer == null)
+				continue;
+			if (peer instanceof GarbageCollectorPeerGroup)
+				((GarbageCollectorPeerGroup<?>) peer).cleanup();
+			else if (peer instanceof IGarbageCollector)
+				((IGarbageCollector<?, ?>) peer).cleanup();
+			else
+				peer.cleanup();
+		}
 	}
 
 }

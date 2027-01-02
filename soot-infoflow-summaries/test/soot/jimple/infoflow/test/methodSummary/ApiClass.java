@@ -1,6 +1,6 @@
 package soot.jimple.infoflow.test.methodSummary;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 
 
 public class ApiClass implements IApiClass {
@@ -358,29 +358,29 @@ public class ApiClass implements IApiClass {
 	public Object mutipleSources() {
 		Data data = new Data();
 		data.objectField = dataField;
-		return new Pair<Object, Object>(data.objectField, dataField.objectField);
+		return Pair.of(data.objectField, dataField.objectField);
 	}
 
 	//TODO write test for the following methods
 	public Pair<ApiClass, Object> thisToReturn() {
-		Pair<ApiClass, Object> t = new Pair<ApiClass, Object>(this, new Object());
+		Pair<ApiClass, Object> t = Pair.of(this, new Object());
 		return t;
 	}
 	
 	public Pair<ApiClass, Object> thisAndFieldToReturn() {
-		Pair<ApiClass, Object> t = new Pair<ApiClass, Object>(this, dataField);
+		Pair<ApiClass, Object> t = Pair.of(this, dataField);
 		return t;
 	}
 	
 	public Pair<Object, Pair<Object, ApiClass>> thisAndFieldToReturn1() {
-		Pair<Object, Pair<Object, ApiClass>> t = new Pair<Object, Pair<Object, ApiClass>>(new Object(),
-				new Pair<Object, ApiClass>(dataField2.objectField, this));
+		Pair<Object, Pair<Object, ApiClass>> t = Pair.of(new Object(),
+				Pair.of(dataField2.objectField, this));
 		return t;
 	}
 
 	public Pair<Object, Pair<Object, ApiClass>> thisAndFieldToReturn2() {
-		Pair<Object, Pair<Object, ApiClass>> t = new Pair<Object, Pair<Object, ApiClass>>(
-				dataField2.objectField, new Pair<Object, ApiClass>(new Object(), this));
+		Pair<Object, Pair<Object, ApiClass>> t = Pair.of(
+				dataField2.objectField, Pair.of(new Object(), this));
 		return t;
 	}
 	

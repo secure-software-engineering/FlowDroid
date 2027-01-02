@@ -5,7 +5,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.Scene;
 import soot.SootClass;
 import soot.SootMethod;
@@ -78,10 +78,10 @@ public class SignatureFlowCondition extends SourceSinkCondition {
 		Pair<Set<String>, Set<String>> flows = getSignaturesAndClassNamesReachedFromSink(additionalResults, sinkStmt);
 		ensureSootMethodsOnPath();
 		boolean sigMatch = signaturesOnPath == null || signaturesOnPath.isEmpty()
-				|| flows.getO1().stream().anyMatch(this::signatureMatches);
+				|| flows.getLeft().stream().anyMatch(this::signatureMatches);
 		ensureSootClassesOnPath();
 		boolean classMatch = classesOnPath == null || classesOnPath.isEmpty()
-				|| flows.getO2().stream().anyMatch(c -> this.classMatches(c, classesOnPath));
+				|| flows.getRight().stream().anyMatch(c -> this.classMatches(c, classesOnPath));
 
 		return sigMatch && classMatch;
 	}
@@ -262,7 +262,7 @@ public class SignatureFlowCondition extends SourceSinkCondition {
 				}
 			}
 		}
-		return new Pair<>(sigSet, classSet);
+		return Pair.of(sigSet, classSet);
 	}
 
 	/**

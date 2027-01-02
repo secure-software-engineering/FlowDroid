@@ -1,6 +1,6 @@
 package soot.jimple.infoflow.methodSummary.taintWrappers.resolvers;
 
-import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -214,14 +214,14 @@ public class SummaryResolver {
 	 * @return The children of the given class or interface
 	 */
 	private Set<SootClass> getAllChildClasses(SootClass sc) {
-		List<SootClass> workList = new ArrayList<SootClass>();
+		ArrayDeque<SootClass> workList = new ArrayDeque<>();
 		workList.add(sc);
 
 		Set<SootClass> doneSet = new HashSet<SootClass>();
 		Set<SootClass> classes = new HashSet<>();
 
 		while (!workList.isEmpty()) {
-			SootClass curClass = workList.remove(0);
+			SootClass curClass = workList.removeFirst();
 			if (!doneSet.add(curClass))
 				continue;
 
@@ -249,14 +249,14 @@ public class SummaryResolver {
 	 * @return The parents of the given class or interface
 	 */
 	private Set<SootClass> getAllParentClasses(SootClass sc) {
-		List<SootClass> workList = new ArrayList<SootClass>();
+		ArrayDeque<SootClass> workList = new ArrayDeque<>();
 		workList.add(sc);
 
 		Set<SootClass> doneSet = new HashSet<SootClass>();
 		Set<SootClass> classes = new HashSet<>();
 
 		while (!workList.isEmpty()) {
-			SootClass curClass = workList.remove(0);
+			SootClass curClass = workList.removeFirst();
 			if (!doneSet.add(curClass))
 				continue;
 
@@ -282,6 +282,14 @@ public class SummaryResolver {
 	 */
 	public SummaryResponse resolve(SummaryQuery query) {
 		return methodToImplFlows.getUnchecked(query);
+	}
+
+	/**
+	 * Releases the cached summary resolutions
+	 */
+	public void cleanup() {
+		methodToImplFlows.invalidateAll();
+		methodToImplFlows.cleanUp();
 	}
 
 }

@@ -38,7 +38,7 @@ import heros.FlowFunctions;
 import heros.IFDSTabulationProblem;
 import heros.SynchronizedBy;
 import heros.ZeroedFlowFunctions;
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import heros.solver.PathEdge;
 import soot.SootMethod;
 import soot.Unit;
@@ -170,7 +170,8 @@ public class IFDSSolver<N, D extends FastSolverLinkedNode<D, N>, I extends BiDiI
 				? new ZeroedFlowFunctions<N, D, SootMethod>(tabulationProblem.flowFunctions(), zeroValue)
 				: tabulationProblem.flowFunctions();
 		if (flowFunctionCacheBuilder != null) {
-			ffCache = new FlowFunctionCache<N, D, SootMethod>(flowFunctions, flowFunctionCacheBuilder);
+			ffCache = new soot.jimple.infoflow.solver.fastSolver.FastFlowFunctionCache<N, D, SootMethod>(
+					flowFunctions, flowFunctionCacheBuilder);
 			flowFunctions = ffCache;
 		} else {
 			ffCache = null;
@@ -309,7 +310,7 @@ public class IFDSSolver<N, D extends FastSolverLinkedNode<D, N>, I extends BiDiI
 		// this condition is used to avoid the second limitation of CleanDroid.
 		if (newSelfLoop) {
 			SootMethod sm = icfg.getMethodOf(edge.getTarget());
-			Pair<SootMethod, D> abst = new Pair<>(sm, edge.factAtSource());
+			Pair<SootMethod, D> abst = Pair.of(sm, edge.factAtSource());
 			Map<EndSummary<N, D>, EndSummary<N, D>> map = new MyConcurrentHashMap<>();
 			Map<EndSummary<N, D>, EndSummary<N, D>> sumMap = endSummary.putIfAbsentElseGet(abst, map);
 			if (map != sumMap) { // already exists.
@@ -383,7 +384,7 @@ public class IFDSSolver<N, D extends FastSolverLinkedNode<D, N>, I extends BiDiI
 							// for each callee's start point(s)
 							for (N sP : startPointsOf) {
 								// create initial self-loop
-								propagate(d3, sP, d3, n, false, new Pair<>(icfg.getMethodOf(n), d1)); // line 15
+								propagate(d3, sP, d3, n, false, Pair.of(icfg.getMethodOf(n), d1)); // line 15
 							}
 						}
 					}
@@ -701,12 +702,12 @@ public class IFDSSolver<N, D extends FastSolverLinkedNode<D, N>, I extends BiDiI
 	 */
 	public D addFunction(PathEdge<N, D> edge) {
 		SootMethod method = icfg.getMethodOf(edge.getTarget());
-		PathEdge<N, D> oldEdge = jumpFunctions.putIfAbsent(new Pair<>(method, edge.factAtSource()), edge);
+		PathEdge<N, D> oldEdge = jumpFunctions.putIfAbsent(Pair.of(method, edge.factAtSource()), edge);
 		return oldEdge == null ? null : oldEdge.factAtTarget();
 	}
 
 	protected Set<EndSummary<N, D>> endSummary(SootMethod m, D d3) {
-		Map<EndSummary<N, D>, EndSummary<N, D>> map = endSummary.get(new Pair<>(m, d3));
+		Map<EndSummary<N, D>, EndSummary<N, D>> map = endSummary.get(Pair.of(m, d3));
 		return map == null ? null : map.keySet();
 	}
 
@@ -714,7 +715,7 @@ public class IFDSSolver<N, D extends FastSolverLinkedNode<D, N>, I extends BiDiI
 		if (d1 == zeroValue)
 			return true;
 
-		Map<EndSummary<N, D>, EndSummary<N, D>> summaries = endSummary.putIfAbsentElseGet(new Pair<>(m, d1),
+		Map<EndSummary<N, D>, EndSummary<N, D>> summaries = endSummary.putIfAbsentElseGet(Pair.of(m, d1),
 				() -> new ConcurrentHashMap<>());
 		EndSummary<N, D> newSummary = new EndSummary<>(eP, d2, d1);
 		EndSummary<N, D> existingSummary = summaries.putIfAbsent(newSummary, newSummary);
@@ -726,13 +727,13 @@ public class IFDSSolver<N, D extends FastSolverLinkedNode<D, N>, I extends BiDiI
 	}
 
 	protected Set<IncomingRecord<N, D>> incoming(D d1, SootMethod m) {
-		Set<IncomingRecord<N, D>> inc = incoming.get(new Pair<SootMethod, D>(m, d1));
+		Set<IncomingRecord<N, D>> inc = incoming.get(Pair.of(m, d1));
 		return inc;
 	}
 
 	protected boolean addIncoming(SootMethod m, D d3, N n, D d1, D d2) {
 		IncomingRecord<N, D> newRecord = new IncomingRecord<N, D>(n, d1, d2, d3);
-		IncomingRecord<N, D> rec = incoming.putIfAbsent(new Pair<SootMethod, D>(m, d3), newRecord);
+		IncomingRecord<N, D> rec = incoming.putIfAbsent(Pair.of(m, d3), newRecord);
 		return rec == null;
 	}
 

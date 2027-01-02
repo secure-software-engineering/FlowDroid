@@ -25,7 +25,7 @@ import soot.util.queue.QueueReader;
  */
 public class GlobalTaintManager {
 
-	private final Set<Abstraction> globalTaintState = new HashSet<>();
+	private Set<Abstraction> globalTaintState = new HashSet<>();
 	private final Set<IInfoflowSolver> solvers;
 
 	public GlobalTaintManager(Set<IInfoflowSolver> solvers) {
@@ -79,6 +79,16 @@ public class GlobalTaintManager {
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Releases the global taint state and the solver references held by this
+	 * manager
+	 */
+	public void cleanup() {
+		globalTaintState = new HashSet<>();
+		if (solvers != null)
+			solvers.clear();
 	}
 
 }

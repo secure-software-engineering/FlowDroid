@@ -148,6 +148,11 @@ public class BatchPathBuilder extends AbstractAbstractionPathBuilder {
 	}
 
 	@Override
+	public void cleanup() {
+		innerBuilder.cleanup();
+	}
+
+	@Override
 	public void addStatusListener(IMemoryBoundedSolverStatusNotification listener) {
 		innerBuilder.addStatusListener(listener);
 	}

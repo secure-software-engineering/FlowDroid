@@ -679,6 +679,14 @@ public class EasyTaintWrapper extends AbstractTaintWrapper implements IReversibl
 	}
 
 	@Override
+	public void cleanup() {
+		if (methodWrapCache != null) {
+			methodWrapCache.invalidateAll();
+			methodWrapCache.cleanUp();
+		}
+	}
+
+	@Override
 	public boolean supportsCallee(SootMethod method) {
 		// Be conservative in aggressive mode
 		if (aggressiveMode)

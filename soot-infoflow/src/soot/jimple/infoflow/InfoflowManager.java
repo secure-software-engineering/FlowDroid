@@ -1,7 +1,11 @@
 package soot.jimple.infoflow;
 
+import java.util.concurrent.ConcurrentHashMap;
+
 import soot.FastHierarchy;
+import soot.MethodSubSignature;
 import soot.Scene;
+import soot.SootMethod;
 import soot.jimple.infoflow.aliasing.Aliasing;
 import soot.jimple.infoflow.data.AccessPathFactory;
 import soot.jimple.infoflow.globalTaints.GlobalTaintManager;
@@ -35,6 +39,7 @@ public class InfoflowManager {
 	private final AccessPathFactory accessPathFactory;
 	private final GlobalTaintManager globalTaintManager;
 	private final VirtualEdgesSummaries virtualEdgeSummaries = new VirtualEdgesSummaries();
+	private final ConcurrentHashMap<SootMethod, MethodSubSignature> methodSubSignatureCache;
 	private Aliasing aliasing;
 	// The infoflow manager for the on-demand analysis that computes additional flows
 	public InfoflowManager additionalManager;
@@ -54,6 +59,7 @@ public class InfoflowManager {
 		this.globalTaintManager = null;
 		this.additionalManager = null;
 		this.usageContextProvider = null;
+		this.methodSubSignatureCache = new ConcurrentHashMap<>();
 	}
 
 	protected InfoflowManager(InfoflowConfiguration config, IInfoflowSolver mainSolver, IInfoflowCFG icfg,
@@ -70,6 +76,7 @@ public class InfoflowManager {
 		this.accessPathFactory = new AccessPathFactory(config, typeUtils);
 		this.globalTaintManager = globalTaintManager;
 		this.usageContextProvider = null;
+		this.methodSubSignatureCache = new ConcurrentHashMap<>();
 	}
 
 	protected InfoflowManager(InfoflowConfiguration config, IInfoflowSolver mainSolver, IInfoflowCFG icfg,
@@ -86,6 +93,7 @@ public class InfoflowManager {
 		this.accessPathFactory = existingManager.getAccessPathFactory();
 		this.globalTaintManager = existingManager.getGlobalTaintManager();
 		this.usageContextProvider = null;
+		this.methodSubSignatureCache = existingManager.methodSubSignatureCache;
 	}
 
 	public InfoflowManager(InfoflowConfiguration config, IInfoflowSolver mainSolver, IInfoflowCFG icfg) {
@@ -100,6 +108,7 @@ public class InfoflowManager {
 		this.accessPathFactory = new AccessPathFactory(config, typeUtils);
 		this.globalTaintManager = null;
 		this.usageContextProvider = null;
+		this.methodSubSignatureCache = new ConcurrentHashMap<>();
 	}
 
 	/**
@@ -229,8 +238,25 @@ public class InfoflowManager {
 	 * data flow analysis
 	 */
 	public void cleanup() {
+		cleanup(true);
+	}
+
+	/**
+	 * Releases all resources that are no longer required after the main step of the
+	 * data flow analysis.
+	 * @param cleanupTaintWrapper True to also release the taint wrapper's caches,
+	 *                            false to keep them available for path
+	 *                            reconstruction
+	 */
+	public void cleanup(boolean cleanupTaintWrapper) {
 		mainSolver = null;
+		aliasSolver = null;
 		aliasing = null;
+		methodSubSignatureCache.clear();
+		if (cleanupTaintWrapper && taintWrapper != null)
+			taintWrapper.cleanup();
+		if (globalTaintManager != null)
+			globalTaintManager.cleanup();
 	}
 
 	public void setAliasing(Aliasing aliasing) {
@@ -275,6 +301,24 @@ public class InfoflowManager {
 	 */
 	public VirtualEdgesSummaries getVirtualEdgeSummaries() {
 		return virtualEdgeSummaries;
+	}
+
+	/**
+	 * Gets the cached method sub-signature for the given method. Creating a method
+	 * sub-signature from a freshly created method reference can recompute the
+	 * sub-signature string, so we cache it for the lifetime of this analysis.
+	 *
+	 * @param method The method for which to get the sub-signature
+	 * @return The method sub-signature
+	 */
+	public MethodSubSignature getMethodSubSignature(SootMethod method) {
+		MethodSubSignature subSignature = methodSubSignatureCache.get(method);
+		if (subSignature == null) {
+			MethodSubSignature newSubSignature = new MethodSubSignature(method.makeRef());
+			MethodSubSignature existing = methodSubSignatureCache.putIfAbsent(method, newSubSignature);
+			subSignature = existing != null ? existing : newSubSignature;
+		}
+		return subSignature;
 	}
 
 }

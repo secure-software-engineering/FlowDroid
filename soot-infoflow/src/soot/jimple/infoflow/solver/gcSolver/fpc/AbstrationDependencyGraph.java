@@ -1,6 +1,6 @@
 package soot.jimple.infoflow.solver.gcSolver.fpc;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.SootMethod;
 import soot.jimple.infoflow.collect.ConcurrentHashSet;
 
@@ -10,9 +10,9 @@ import java.util.concurrent.locks.ReentrantLock;
 
 public class AbstrationDependencyGraph<D> implements IGraph<Pair<SootMethod, D>> {
 	private final ReentrantLock lock = new ReentrantLock();
-	private final Set<Pair<SootMethod, D>> nodes = new ConcurrentHashSet<>();
-	private final Map<Pair<SootMethod, D>, Set<Pair<SootMethod, D>>> succMap = new ConcurrentHashMap<>();
-	private final Map<Pair<SootMethod, D>, Set<Pair<SootMethod, D>>> predMap = new ConcurrentHashMap<>();
+	private Set<Pair<SootMethod, D>> nodes = new ConcurrentHashSet<>();
+	private Map<Pair<SootMethod, D>, Set<Pair<SootMethod, D>>> succMap = new ConcurrentHashMap<>();
+	private Map<Pair<SootMethod, D>, Set<Pair<SootMethod, D>>> predMap = new ConcurrentHashMap<>();
 
 	@Override
 	public Set<Pair<SootMethod, D>> getNodes() {
@@ -70,6 +70,20 @@ public class AbstrationDependencyGraph<D> implements IGraph<Pair<SootMethod, D>>
 
 	public void unlock() {
 		if (lock.isHeldByCurrentThread()) {
+			lock.unlock();
+		}
+	}
+
+	/**
+	 * Removes all nodes and edges from this dependency graph
+	 */
+	public void clear() {
+		lock.lock();
+		try {
+			nodes = new ConcurrentHashSet<>();
+			succMap = new ConcurrentHashMap<>();
+			predMap = new ConcurrentHashMap<>();
+		} finally {
 			lock.unlock();
 		}
 	}

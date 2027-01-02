@@ -655,7 +655,7 @@ public class AliasProblem extends AbstractInfoflowProblem {
 						}
 
 						final Value sourceBase = source.getAccessPath().getPlainValue();
-						Set<Abstraction> res = new HashSet<Abstraction>();
+						Set<Abstraction> res = null;
 
 						// Since we return from the top of the callee into the
 						// caller, return values cannot be propagated here. They
@@ -706,6 +706,8 @@ public class AliasProblem extends AbstractInfoflowProblem {
 											source.deriveNewAbstraction(ap, (Stmt) exitStmt));
 
 									if (abs != null) {
+										if (res == null)
+											res = new HashSet<>(4);
 										res.add(abs);
 										registerActivationCallSite(callSite, callee, abs);
 
@@ -790,6 +792,8 @@ public class AliasProblem extends AbstractInfoflowProblem {
 											Abstraction abs = checkAbstraction(
 													source.deriveNewAbstraction(ap, (Stmt) exitStmt));
 											if (abs != null) {
+												if (res == null)
+													res = new HashSet<>(4);
 												res.add(abs);
 												registerActivationCallSite(callSite, callee, abs);
 											}
@@ -800,11 +804,14 @@ public class AliasProblem extends AbstractInfoflowProblem {
 							}
 						}
 
-						for (Abstraction abs : res)
-							if (abs != source)
-								abs.setCorrespondingCallSite((Stmt) callSite);
+						if (res != null)
+							for (Abstraction abs : res)
+								if (abs != source)
+									abs.setCorrespondingCallSite((Stmt) callSite);
 
-						return notifyOutFlowHandlers(exitStmt, d1, source, res, FlowFunctionType.ReturnFlowFunction);
+						return notifyOutFlowHandlers(exitStmt, d1, source,
+								res == null ? Collections.<Abstraction>emptySet() : res,
+								FlowFunctionType.ReturnFlowFunction);
 					}
 				};
 			}

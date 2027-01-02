@@ -3,6 +3,7 @@ package soot.jimple.infoflow.solver.gcSolver;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.LongAdder;
 
 import heros.solver.PathEdge;
 import soot.SootMethod;
@@ -22,7 +23,8 @@ public abstract class AbstractReferenceCountingGarbageCollector<N, D, A> extends
 		implements IGarbageCollectorPeer<A> {
 
 	protected ConcurrentCountingMap<A> jumpFnCounter = new ConcurrentCountingMap<>();
-	protected final Set<A> gcScheduleSet = new ConcurrentHashSet<>();
+	protected final LongAdder currentPathEdgeCount = new LongAdder();
+	protected Set<A> gcScheduleSet = new ConcurrentHashSet<>();
 	protected final AtomicInteger gcedAbstractions = new AtomicInteger();
 	protected final AtomicInteger gcedEdges = new AtomicInteger();
 	protected final ExtendedAtomicInteger edgeCounterForThreshold = new ExtendedAtomicInteger();
@@ -59,6 +61,7 @@ public abstract class AbstractReferenceCountingGarbageCollector<N, D, A> extends
 	public void notifyEdgeSchedule(PathEdge<N, D> edge) {
 		A abstraction = genAbstraction(edge);
 		jumpFnCounter.increment(abstraction);
+		currentPathEdgeCount.increment();
 		gcScheduleSet.add(abstraction);
 		if (trigger == GarbageCollectionTrigger.EdgeThreshold)
 			edgeCounterForThreshold.incrementAndGet();
@@ -73,6 +76,7 @@ public abstract class AbstractReferenceCountingGarbageCollector<N, D, A> extends
 	public void notifyTaskProcessed(PathEdge<N, D> edge) {
 		A abstraction = genAbstraction(edge);
 		jumpFnCounter.decrement(abstraction);
+		currentPathEdgeCount.decrement();
 	}
 
 	/**
@@ -88,6 +92,7 @@ public abstract class AbstractReferenceCountingGarbageCollector<N, D, A> extends
 			// Perform the garbage collection if required
 			if (gc) {
 				onBeforeRemoveEdges();
+				boolean removedEdges = false;
 				for (A abst : gcScheduleSet) {
 					// Is it safe to remove this method?
 					if (peerGroup != null) {
@@ -111,11 +116,13 @@ public abstract class AbstractReferenceCountingGarbageCollector<N, D, A> extends
 					gcScheduleSet.remove(abst);
 					if (jumpFunctions.remove(abst)) {
 						gcedAbstractions.incrementAndGet();
+						removedEdges = true;
 						if (validateEdges)
 							oldEdges.addAll(oldFunctions);
 					}
 				}
-				onAfterRemoveEdges();
+				if (removedEdges)
+					onAfterRemoveEdges();
 			}
 		}
 	}
@@ -132,6 +139,15 @@ public abstract class AbstractReferenceCountingGarbageCollector<N, D, A> extends
 	 * functions
 	 */
 	protected void onAfterRemoveEdges() {
+	}
+
+	/**
+	 * Gets the current number of scheduled, but not yet processed path edges
+	 *
+	 * @return The current number of pending path edges
+	 */
+	protected int getCurrentPathEdgeCount() {
+		return (int) currentPathEdgeCount.sum();
 	}
 
 	@Override
@@ -196,6 +212,16 @@ public abstract class AbstractReferenceCountingGarbageCollector<N, D, A> extends
 	 */
 	public void setCheckChangeCounter(boolean checkChangeCounter) {
 		this.checkChangeCounter = checkChangeCounter;
+	}
+
+	@Override
+	public void cleanup() {
+		super.cleanup();
+		jumpFnCounter = new ConcurrentCountingMap<>();
+		currentPathEdgeCount.reset();
+		gcScheduleSet = new ConcurrentHashSet<>();
+		oldEdges = new HashSet<>();
+		peerGroup = null;
 	}
 
 }

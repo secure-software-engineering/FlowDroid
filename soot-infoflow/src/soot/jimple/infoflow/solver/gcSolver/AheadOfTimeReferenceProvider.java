@@ -19,7 +19,7 @@ import soot.util.MultiMap;
  */
 public class AheadOfTimeReferenceProvider<N> extends AbstractReferenceProvider<SootMethod, N> {
 
-	private final MultiMap<SootMethod, SootMethod> methodToCallees = new HashMultiMap<>();
+	private MultiMap<SootMethod, SootMethod> methodToCallees = new HashMultiMap<>();
 
 	public AheadOfTimeReferenceProvider(BiDiInterproceduralCFG<N, SootMethod> icfg) {
 		super(icfg);
@@ -34,6 +34,11 @@ public class AheadOfTimeReferenceProvider<N> extends AbstractReferenceProvider<S
 	@Override
 	public Set<SootMethod> getAbstractionReferences(SootMethod method) {
 		return methodToCallees.get(method);
+	}
+
+	@Override
+	public void cleanup() {
+		methodToCallees = new HashMultiMap<>();
 	}
 
 }

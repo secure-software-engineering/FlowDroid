@@ -54,4 +54,11 @@ public interface IGarbageCollector<N, D> {
 	 */
 	public void notifySolverTerminated();
 
+	/**
+	 * Releases all resources held by this garbage collector. Implementations must
+	 * be idempotent.
+	 */
+	default void cleanup() {
+	}
+
 }

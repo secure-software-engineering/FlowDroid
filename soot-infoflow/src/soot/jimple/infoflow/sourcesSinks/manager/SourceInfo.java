@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import heros.solver.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import soot.jimple.infoflow.data.AccessPath;
 import soot.jimple.infoflow.sourcesSinks.definitions.ISourceSinkDefinition;
 import soot.util.HashMultiMap;
@@ -33,11 +33,11 @@ public class SourceInfo extends AbstractSourceSinkInfo {
 	}
 
 	public SourceInfo(AccessPath ap) {
-		this(Collections.singleton(new Pair<>(ap, null)));
+		this(Collections.singleton(Pair.of(ap, null)));
 	}
 
 	public SourceInfo(ISourceSinkDefinition definition, Collection<AccessPath> aps) {
-		this(aps.stream().map(ap -> new Pair<>(ap, definition)).collect(Collectors.toSet()), null);
+		this(aps.stream().map(ap -> Pair.of(ap, definition)).collect(Collectors.toSet()), null);
 	}
 
 	/**
@@ -49,7 +49,7 @@ public class SourceInfo extends AbstractSourceSinkInfo {
 	 * @param userData   Additional user data to be propagated with the source
 	 */
 	public SourceInfo(ISourceSinkDefinition definition, AccessPath ap, Object userData) {
-		this(Collections.singleton(new Pair<>(ap, definition)), userData);
+		this(Collections.singleton(Pair.of(ap, definition)), userData);
 	}
 
 	/**
@@ -75,7 +75,7 @@ public class SourceInfo extends AbstractSourceSinkInfo {
 
 		this.accessPathsToDefinitions = new HashMultiMap<>();
 		for (Pair<AccessPath, ISourceSinkDefinition> apAndDef : apAndDefs) {
-			accessPathsToDefinitions.put(apAndDef.getO1(), apAndDef.getO2());
+			accessPathsToDefinitions.put(apAndDef.getLeft(), apAndDef.getRight());
 		}
 	}
 

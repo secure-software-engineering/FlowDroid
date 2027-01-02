@@ -281,4 +281,16 @@ public class PropagationRuleManager {
 	public IArrayContextProvider getArrayContextProvider() {
 		return arrayRule;
 	}
+
+	/**
+	 * Releases the caches held by all propagation rules
+	 */
+	public void cleanup() {
+		if (rules != null) {
+			for (ITaintPropagationRule rule : rules) {
+				if (rule != null)
+					rule.cleanup();
+			}
+		}
+	}
 }

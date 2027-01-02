@@ -117,6 +117,9 @@ public class InfoflowSolver extends FlowInsensitiveSolver<Unit, Abstraction, IIn
 		this.jumpFunctions = new MyConcurrentHashMap<PathEdge<SootMethod, Abstraction>, Abstraction>();
 		this.incoming.clear();
 		this.endSummary.clear();
+		if (this.ffCache != null)
+			this.ffCache.invalidate();
+		this.memoryManager = null;
 	}
 
 	@Override
