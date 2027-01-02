@@ -16,6 +16,8 @@ import soot.jimple.infoflow.methodSummary.data.summary.ClassSummaries;
  *
  */
 public class MergingSummaryProvider extends AbstractMethodSummaryProvider {
+	private static final ClassMethodSummaries NO_SUMMARIES = new ClassMethodSummaries("__none__");
+
 	protected final Function<? super String, ? extends ClassMethodSummaries> COMPUTE_CLASS_FLOWS = new Function<String, ClassMethodSummaries>() {
 
 		@Override
@@ -30,7 +32,7 @@ public class MergingSummaryProvider extends AbstractMethodSummaryProvider {
 					summaries.merge(providerSummaries);
 				}
 			}
-			return summaries;
+			return summaries == null ? NO_SUMMARIES : summaries;
 		}
 
 	};
@@ -97,7 +99,8 @@ public class MergingSummaryProvider extends AbstractMethodSummaryProvider {
 
 	@Override
 	public ClassMethodSummaries getClassFlows(String clazz) {
-		return cachedClassSummaries.computeIfAbsent(clazz, COMPUTE_CLASS_FLOWS);
+		ClassMethodSummaries summaries = cachedClassSummaries.computeIfAbsent(clazz, COMPUTE_CLASS_FLOWS);
+		return summaries == NO_SUMMARIES ? null : summaries;
 	}
 
 	@Override
